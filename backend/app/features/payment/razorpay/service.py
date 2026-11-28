@@ -372,8 +372,13 @@ async def get_fee_status(db, user: dict, student_id: int, is_admin_user: bool = 
     today = billing.today_ist()
     c_start, c_end = billing.current_cycle(student["fee_paid_till"], student["date_of_joining"], fee_type)
     c_lbl = billing.cycle_label(c_start, c_end)
-    c_paid = await repo.get_cycle_paid(db, student["id"], c_start)
-    c_balance = max(0, fee_rupees - c_paid)
+
+    if student["fee_paid_till"] and student["fee_paid_till"] >= c_end:
+        c_paid = fee_rupees
+        c_balance = 0
+    else:
+        c_paid = await repo.get_cycle_paid(db, student["id"], c_start)
+        c_balance = max(0, fee_rupees - c_paid)
 
     can_pay = (student["fee_paid_till"] is None or student["fee_paid_till"] < today) and c_balance > 0
     cannot_pay_reason = None
