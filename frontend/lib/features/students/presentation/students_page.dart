@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:swaransh_academy/Core/auth/auth_notifier.dart';
 import 'package:swaransh_academy/Core/enums/form_fields.dart';
+import 'package:swaransh_academy/Core/service/image_cache_service.dart';
 import 'package:swaransh_academy/features/students/data/students_notifier.dart';
 import 'package:swaransh_academy/features/students/domain/student.dart';
 import 'package:swaransh_academy/features/students/helper.dart';
@@ -11,6 +12,7 @@ import '../../../../Core/auth/user_role.dart';
 import '../../../../Core/theme/app_colors.dart';
 import '../../../../Core/theme/app_spacing.dart';
 import '../../../../Core/theme/app_typography.dart';
+import '../../navigation/presentation/app_shell.dart';
 import '../widgets/student_basic_sheet.dart';
 import '../widgets/student_list_tile.dart';
 
@@ -35,29 +37,29 @@ class _StudentsPageState extends ConsumerState<StudentsPage> {
 
   //* puts birthday students on top.
   List<Student> _filtered(List<Student> all) {
-  final filtered = all.where((s) {
-    final q = _searchQuery.toLowerCase();
-    final matchesSearch =
-        q.isEmpty ||
-        s.name.toLowerCase().contains(q) ||
-        s.subject.toLowerCase().contains(q);
-    final matchesDept = _filterDept == null || s.department == _filterDept;
-    final matchesBatch = _filterBatch == null || s.batch == _filterBatch;
-    return matchesSearch && matchesDept && matchesBatch;
-  }).toList();
+    final filtered = all.where((s) {
+      final q = _searchQuery.toLowerCase();
+      final matchesSearch =
+          q.isEmpty ||
+          s.name.toLowerCase().contains(q) ||
+          s.subject.toLowerCase().contains(q);
+      final matchesDept = _filterDept == null || s.department == _filterDept;
+      final matchesBatch = _filterBatch == null || s.batch == _filterBatch;
+      return matchesSearch && matchesDept && matchesBatch;
+    }).toList();
 
-  // Sort birthday students to the top
-  filtered.sort((a, b) {
-    final aBday = hasBirthday(a);
-    final bBday = hasBirthday(b);
+    // Sort birthday students to the top
+    filtered.sort((a, b) {
+      final aBday = hasBirthday(a);
+      final bBday = hasBirthday(b);
 
-    if (aBday && !bBday) return -1; // a comes first
-    if (!aBday && bBday) return 1;  // b comes first
-    return 0; // retain relative order
-  });
+      if (aBday && !bBday) return -1; // a comes first
+      if (!aBday && bBday) return 1; // b comes first
+      return 0; // retain relative order
+    });
 
-  return filtered;
-}
+    return filtered;
+  }
 
   void _onTap(BuildContext context, Student student, UserRole role) {
     debugPrint("Student ID: ${student.id}");
@@ -69,6 +71,15 @@ class _StudentsPageState extends ConsumerState<StudentsPage> {
     }
   }
 
+  Future<void> _refreshStudents() async {
+    final students =
+        ref.read(studentsProvider).valueOrNull ?? const <Student>[];
+    await ImageCacheService.evictAll(
+      students.map((student) => student.imageUrl),
+    );
+    await ref.read(studentsProvider.notifier).refreshList();
+  }
+
   @override
   Widget build(BuildContext context) {
     final studentsAsync = ref.watch(studentsProvider);
@@ -78,6 +89,7 @@ class _StudentsPageState extends ConsumerState<StudentsPage> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Students'),
+        centerTitle: true,
         actions: isAdmin
             ? [
                 IconButton(
@@ -121,15 +133,20 @@ class _StudentsPageState extends ConsumerState<StudentsPage> {
                     onChanged: (v) => setState(() => _searchQuery = v),
                   ),
                   const SizedBox(height: AppSpacing.sm),
-                  SizedBox(
-                    height: 34,
-                    child: ListView(
-                      scrollDirection: Axis.horizontal,
-                      children: [
-                        ..._deptFilters(),
-                        const SizedBox(width: AppSpacing.xs),
-                        ..._batchFilters(),
-                      ],
+                  Center(
+                    child: SizedBox(
+                      height: 34,
+                      child: SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            ..._deptFilters(),
+                            const SizedBox(width: AppSpacing.xs),
+                            ..._batchFilters(),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
                 ],
@@ -144,8 +161,7 @@ class _StudentsPageState extends ConsumerState<StudentsPage> {
                 return RefreshIndicator(
                   color: AppColors.gold,
                   backgroundColor: AppColors.ivory,
-                  onRefresh: () =>
-                      ref.read(studentsProvider.notifier).refreshList(),
+                  onRefresh: _refreshStudents,
                   child: ListView(
                     physics: const AlwaysScrollableScrollPhysics(),
                     children: [
@@ -167,56 +183,87 @@ class _StudentsPageState extends ConsumerState<StudentsPage> {
 
               data: (students) {
                 final filtered = _filtered(students);
+                final isWide = MediaQuery.sizeOf(context).width >= kRailBreakpoint;
 
-                return filtered.isEmpty
-                    ? RefreshIndicator(
-                        color: AppColors.gold,
-                        backgroundColor: AppColors.ivory,
-                        onRefresh: () =>
-                            ref.read(studentsProvider.notifier).refreshList(),
-                        child: ListView(
-                          physics: const AlwaysScrollableScrollPhysics(),
-                          children: [
-                            SizedBox(
-                              height: MediaQuery.of(context).size.height * 0.7,
-                              child: Center(
-                                child: Text(
-                                  students.isEmpty
-                                      ? 'No students yet'
-                                      : 'No results',
-                                  style: AppTypography.bodyMedium,
-                                ),
-                              ),
+                if (filtered.isEmpty) {
+                  return RefreshIndicator(
+                    color: AppColors.gold,
+                    backgroundColor: AppColors.ivory,
+                    onRefresh: _refreshStudents,
+                    child: ListView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      children: [
+                        SizedBox(
+                          height: MediaQuery.of(context).size.height * 0.7,
+                          child: Center(
+                            child: Text(
+                              students.isEmpty
+                                  ? 'No students yet'
+                                  : 'No results',
+                              style: AppTypography.bodyMedium,
                             ),
-                          ],
-                        ),
-                      )
-                    : RefreshIndicator(
-                        color: AppColors.gold,
-                        backgroundColor: AppColors.ivory,
-                        onRefresh: () =>
-                            ref.read(studentsProvider.notifier).refreshList(),
-                        child: ListView.separated(
-                          physics: const BouncingScrollPhysics(
-                            parent: AlwaysScrollableScrollPhysics(),
                           ),
-                          padding: const EdgeInsets.all(AppSpacing.md),
-                          itemCount: filtered.length,
-                          separatorBuilder: (_, __) =>
-                              const SizedBox(height: AppSpacing.sm),
-                          itemBuilder: (context, i) {
-                            final student =
-                                filtered[i]; // Access the Student object using index i
-                            final isBirthday = hasBirthday(student);
-
-                            return StudentListTile(
-                              student: student,
-                              isBirthday: isBirthday,
-                              onTap: () => _onTap(context, student, role),
-                            );
-                          },
                         ),
+                      ],
+                    ),
+                  );
+                }
+
+                if (isWide) {
+                  return RefreshIndicator(
+                    color: AppColors.gold,
+                    backgroundColor: AppColors.ivory,
+                    onRefresh: _refreshStudents,
+                    child: GridView.builder(
+                      physics: const BouncingScrollPhysics(
+                        parent: AlwaysScrollableScrollPhysics(),
+                      ),
+                      padding: const EdgeInsets.all(AppSpacing.md),
+                      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                        maxCrossAxisExtent: 480,
+                        mainAxisSpacing: AppSpacing.md,
+                        crossAxisSpacing: AppSpacing.md,
+                        childAspectRatio: 2.3,
+                      ),
+                      itemCount: filtered.length,
+                      itemBuilder: (context, i) {
+                        final student = filtered[i];
+                        final isBirthday = hasBirthday(student);
+
+                        return StudentListTile(
+                          student: student,
+                          isBirthday: isBirthday,
+                          onTap: () => _onTap(context, student, role),
+                        );
+                      },
+                    ),
+                  );
+                }
+
+                return RefreshIndicator(
+                  color: AppColors.gold,
+                  backgroundColor: AppColors.ivory,
+                  onRefresh: _refreshStudents,
+                  child: ListView.separated(
+                    physics: const BouncingScrollPhysics(
+                      parent: AlwaysScrollableScrollPhysics(),
+                    ),
+                    padding: const EdgeInsets.all(AppSpacing.md),
+                    itemCount: filtered.length,
+                    separatorBuilder: (_, __) =>
+                        const SizedBox(height: AppSpacing.sm),
+                    itemBuilder: (context, i) {
+                      final student = filtered[i];
+                      final isBirthday = hasBirthday(student);
+
+                      return StudentListTile(
+                        student: student,
+                        isBirthday: isBirthday,
+                        onTap: () => _onTap(context, student, role),
                       );
+                    },
+                  ),
+                );
               },
             ),
           ),

@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:swaransh_academy/Core/service/image_cache_service.dart';
+import 'package:swaransh_academy/features/payments/data/online_payment_notifier.dart';
+import 'package:swaransh_academy/features/payments/data/payments_notifier.dart';
+import 'package:swaransh_academy/features/payments/presentation/pay_fees_button.dart';
 import 'package:swaransh_academy/features/payments/presentation/payment_hostory.dart';
 import 'package:swaransh_academy/features/profile/domain/profile.dart';
 import 'package:swaransh_academy/features/profile/presentation/widgets/birthday.dart';
@@ -11,12 +15,22 @@ import '../../../Core/theme/app_colors.dart';
 import '../../../Core/theme/app_spacing.dart';
 import '../../../Core/theme/app_typography.dart';
 import '../../../Core/theme/staff_line_divider.dart';
+import '../../../Core/utils/time_format.dart';
 import '../../../Core/widgets/student_fields_form.dart';
+import '../../navigation/presentation/app_shell.dart';
 import '../../profile/data/profile_notifier.dart';
 import '../../students/domain/student.dart';
 
 class ProfilePage extends ConsumerWidget {
   const ProfilePage({super.key});
+
+  Future<void> _refreshProfiles(WidgetRef ref) async {
+    final students = ref.read(profileProvider).valueOrNull?.students ?? [];
+    await ImageCacheService.evictAll(
+      students.map((student) => student.imageUrl),
+    );
+    await ref.read(profileProvider.notifier).refreshList();
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -44,7 +58,7 @@ class ProfilePage extends ConsumerWidget {
             return RefreshIndicator(
               color: AppColors.gold,
               backgroundColor: AppColors.ivory,
-              onRefresh: () => ref.read(profileProvider.notifier).refreshList(),
+              onRefresh: () => _refreshProfiles(ref),
               child: _ProfileBody(
                 student: students.first,
                 hasSiblings: result.hasSiblings,
@@ -56,7 +70,7 @@ class ProfilePage extends ConsumerWidget {
           return RefreshIndicator(
             color: AppColors.gold,
             backgroundColor: AppColors.ivory,
-            onRefresh: () => ref.read(profileProvider.notifier).refreshList(),
+            onRefresh: () => _refreshProfiles(ref),
 
             child: DefaultTabController(
               length: students.length,
@@ -78,8 +92,7 @@ class ProfilePage extends ConsumerWidget {
                   actions: [
                     IconButton(
                       icon: const Icon(Icons.refresh, color: AppColors.gold),
-                      onPressed: () =>
-                          ref.read(profileProvider.notifier).refreshList(),
+                      onPressed: () => _refreshProfiles(ref),
                     ),
                   ],
                   bottom: PreferredSize(
@@ -163,7 +176,7 @@ class ProfilePage extends ConsumerWidget {
         return RefreshIndicator(
           color: AppColors.gold,
           backgroundColor: AppColors.ivory,
-          onRefresh: () => ref.read(profileProvider.notifier).refreshList(),
+          onRefresh: () => _refreshProfiles(ref),
           child: _BasicProfileBody(user: result.userProfile!),
         );
       },
@@ -269,6 +282,21 @@ class _ProfileBody extends StatelessWidget {
       );
     }
 
+    final isWide = MediaQuery.sizeOf(context).width >= kRailBreakpoint;
+    Widget infoContent = Padding(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      child: infoCard,
+    );
+
+    if (isWide) {
+      infoContent = Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 960),
+          child: infoContent,
+        ),
+      );
+    }
+
     return Scaffold(
       backgroundColor: AppColors.ivory,
       body: Stack(
@@ -282,12 +310,7 @@ class _ProfileBody extends StatelessWidget {
                   hasSiblings: hasSiblings,
                 ),
               ),
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.all(AppSpacing.md),
-                  child: infoCard,
-                ),
-              ),
+              SliverToBoxAdapter(child: infoContent),
               const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.xxl)),
             ],
           ),
@@ -330,7 +353,7 @@ class _ProfileHero extends StatelessWidget {
           ),
           decoration: BoxDecoration(
             gradient: LinearGradient(
-              colors: [AppColors.navy, deptColor.withOpacity(0.75)],
+              colors: [AppColors.navy, deptColor.withValues(alpha: 0.75)],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
             ),
@@ -350,7 +373,7 @@ class _ProfileHero extends StatelessWidget {
                   boxShadow: isBirthday
                       ? [
                           BoxShadow(
-                            color: Colors.amber.withOpacity(0.4),
+                            color: Colors.amber.withValues(alpha: 0.4),
                             blurRadius: 14,
                             spreadRadius: 2,
                           ),
@@ -382,7 +405,7 @@ class _ProfileHero extends StatelessWidget {
                     vertical: 4,
                   ),
                   decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.12),
+                    color: Colors.white.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(AppRadius.pill),
                   ),
                   child: Text(
@@ -429,7 +452,7 @@ class _CourseBanner extends StatelessWidget {
         horizontal: AppSpacing.lg,
         vertical: AppSpacing.md,
       ),
-      color: deptColor.withOpacity(0.06),
+      color: deptColor.withValues(alpha: 0.06),
       child: Row(
         children: [
           Expanded(
@@ -446,7 +469,9 @@ class _CourseBanner extends StatelessWidget {
           Expanded(
             child: _BannerStat(
               label: 'Timing',
-              value: '${student.startTime}–${student.endTime}',
+              value:
+                  '${formatTime12Hour(student.startTime)}–'
+                  '${formatTime12Hour(student.endTime)}',
             ),
           ),
         ],
@@ -481,22 +506,75 @@ class _BannerStat extends StatelessWidget {
   }
 }
 
-class _FeesCard extends StatelessWidget {
+class _FeesCard extends ConsumerStatefulWidget {
   const _FeesCard({required this.student});
   final Student student;
 
   @override
+  ConsumerState<_FeesCard> createState() => _FeesCardState();
+}
+
+class _FeesCardState extends ConsumerState<_FeesCard> {
+  bool _payPart = true;
+
+  bool _checkIfDue(Student student) {
+    if (student.feePaidTill == null || student.feePaidTill!.isEmpty) {
+      return true;
+    }
+    try {
+      final paidTillDate = DateTime.parse(student.feePaidTill!);
+      final now = DateTime.now();
+      final today = DateTime(now.year, now.month, now.day);
+      return paidTillDate.isBefore(today);
+    } catch (_) {
+      return true;
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final student = widget.student;
+    final studentId = student.id;
     final hasFees = student.fees != null;
-    final isPaid = student.feePaidTill != null;
+    final fallbackIsDue = _checkIfDue(student);
+
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    bool isPaidUpToDate = false;
+    if (student.feePaidTill != null && student.feePaidTill!.isNotEmpty) {
+      try {
+        final dt = DateTime.parse(student.feePaidTill!);
+        isPaidUpToDate = !dt.isBefore(today);
+      } catch (_) {}
+    }
+    final paidTillColor = isPaidUpToDate ? AppColors.active : AppColors.error;
+
+    final feeStatusAsync = studentId != null
+        ? ref.watch(feeStatusProvider(studentId))
+        : null;
+    final feeStatus = feeStatusAsync?.valueOrNull;
+
+    final canPay = feeStatus?.canPay ?? fallbackIsDue;
+    final cycleLabel = feeStatus?.cycleLabel ?? '';
+    final cycleFee = feeStatus?.cycleFee ?? (student.fees?.toInt() ?? 0);
+    final cyclePaid = feeStatus?.cyclePaid ?? 0;
+    final cycleBalance = feeStatus?.cycleBalance ?? cycleFee;
+    final partAvailable = feeStatus?.partPaymentAvailable ?? false;
+    final approvedPart = feeStatus?.partialPaymentAmount;
+
+    if (studentId == null) return const SizedBox.shrink();
+
+    final selectedAmount = (partAvailable && _payPart && approvedPart != null)
+        ? approvedPart
+        : cycleBalance;
 
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
         gradient: LinearGradient(
           colors: [
-            AppColors.navy.withOpacity(0.06),
-            AppColors.gold.withOpacity(0.06),
+            AppColors.navy.withValues(alpha: 0.06),
+            AppColors.gold.withValues(alpha: 0.06),
           ],
         ),
         borderRadius: BorderRadius.circular(AppRadius.md),
@@ -514,6 +592,16 @@ class _FeesCard extends StatelessWidget {
               ),
               const SizedBox(width: AppSpacing.sm),
               Text('Fees', style: AppTypography.titleLarge),
+              if (cycleLabel.isNotEmpty) ...[
+                const Spacer(),
+                Text(
+                  cycleLabel,
+                  style: AppTypography.caption.copyWith(
+                    color: AppColors.navy,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
             ],
           ),
           const SizedBox(height: AppSpacing.md),
@@ -536,23 +624,148 @@ class _FeesCard extends StatelessWidget {
               Expanded(
                 child: _FeeStat(
                   label: 'Paid Till',
-                  value: isPaid ? student.feePaidTill! : '—',
-                  valueColor: isPaid ? AppColors.active : AppColors.error,
+                  value: (student.feePaidTill != null && student.feePaidTill!.isNotEmpty)
+                      ? student.feePaidTill!
+                      : '—',
+                  valueColor: paidTillColor,
                 ),
               ),
             ],
           ),
+          if (cycleFee > 0) ...[
+            const SizedBox(height: AppSpacing.md),
+            LinearProgressIndicator(
+              value: cycleFee > 0 ? (cyclePaid / cycleFee).clamp(0.0, 1.0) : 0.0,
+              backgroundColor: AppColors.divider,
+              color: cycleBalance == 0 ? AppColors.active : AppColors.gold,
+              minHeight: 6,
+              borderRadius: BorderRadius.circular(AppRadius.pill),
+            ),
+            const SizedBox(height: 4),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'Paid \u20B9$cyclePaid of \u20B9$cycleFee',
+                  style: AppTypography.caption,
+                ),
+                Text(
+                  'Balance: \u20B9$cycleBalance',
+                  style: AppTypography.caption.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: cycleBalance > 0 ? AppColors.error : AppColors.active,
+                  ),
+                ),
+              ],
+            ),
+          ],
           const SizedBox(height: AppSpacing.md),
+          if (canPay && partAvailable && approvedPart != null) ...[
+            Text('Select payment option:', style: AppTypography.caption),
+            const SizedBox(height: AppSpacing.xs),
+            Row(
+              children: [
+                Expanded(
+                  child: ChoiceChip(
+                    label: Text(
+                      'Pay \u20B9$approvedPart\n(approved part)',
+                      textAlign: TextAlign.center,
+                    ),
+                    selected: _payPart,
+                    selectedColor: AppColors.gold.withValues(alpha: 0.2),
+                    onSelected: (val) {
+                      if (val) setState(() => _payPart = true);
+                    },
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: ChoiceChip(
+                    label: Text(
+                      'Pay full\n\u20B9$cycleBalance',
+                      textAlign: TextAlign.center,
+                    ),
+                    selected: !_payPart,
+                    selectedColor: AppColors.gold.withValues(alpha: 0.2),
+                    onSelected: (val) {
+                      if (val) setState(() => _payPart = false);
+                    },
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.md),
+          ],
           SizedBox(
             width: double.infinity,
-            child: OutlinedButton.icon(
-              onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Pay Fees — coming soon')),
+            child: PayFeesButton(
+              studentId: studentId,
+              isDue: canPay,
+              amount: (partAvailable && _payPart && approvedPart != null)
+                  ? approvedPart
+                  : null,
+              onPaid: () {
+                ref.invalidate(paymentProvider(studentId));
+                ref.invalidate(feeStatusProvider(studentId));
+                ref.invalidate(profileProvider);
+              },
+              builder: (context, onTap, loading) => OutlinedButton.icon(
+                onPressed: canPay ? onTap : null,
+                icon: const Icon(Icons.payment_outlined, size: 18),
+                label: Text(
+                  loading
+                      ? 'Please wait…'
+                      : (canPay ? 'Pay \u20B9$selectedAmount' : 'Fees Paid'),
+                ),
               ),
-              icon: const Icon(Icons.payment_outlined, size: 18),
-              label: const Text('Pay Fees'),
             ),
           ),
+          if (!canPay && feeStatus?.cannotPayReason != null) ...[
+            const SizedBox(height: AppSpacing.xs),
+            Center(
+              child: Text(
+                feeStatus!.cannotPayReason!,
+                style: AppTypography.caption.copyWith(color: AppColors.textSecondary),
+                textAlign: TextAlign.center,
+              ),
+            ),
+          ],
+          if (canPay) ...[
+            const SizedBox(height: AppSpacing.sm),
+            Center(
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.error.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
+                  border: Border.all(
+                    color: AppColors.error.withValues(alpha: 0.3),
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.error_outline,
+                      size: 14,
+                      color: AppColors.error,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      'Fees due',
+                      style: AppTypography.caption.copyWith(
+                        color: AppColors.error,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -630,7 +843,7 @@ class _BasicProfileBody extends StatelessWidget {
                     ),
                     child: CircleAvatar(
                       radius: 44,
-                      backgroundColor: AppColors.gold.withOpacity(0.2),
+                      backgroundColor: AppColors.gold.withValues(alpha: 0.2),
                       child: Text(
                         initials,
                         style: AppTypography.headlineLarge.copyWith(
@@ -660,7 +873,7 @@ class _BasicProfileBody extends StatelessWidget {
                       vertical: 4,
                     ),
                     decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.12),
+                      color: Colors.white.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(AppRadius.pill),
                     ),
                     child: Text(

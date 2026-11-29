@@ -306,6 +306,7 @@ class _AdmissionFormScreenState extends ConsumerState<AdmissionFormScreen> {
   Widget build(BuildContext context) {
     final formState = ref.watch(admissionFormProvider);
     _seedFromState(formState);
+    final isWide = MediaQuery.sizeOf(context).width >= 900;
 
     return Scaffold(
       backgroundColor: AppColors.ivory,
@@ -320,7 +321,7 @@ class _AdmissionFormScreenState extends ConsumerState<AdmissionFormScreen> {
       body: Form(
         key: _formKey,
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(AppSpacing.lg),
+          padding: EdgeInsets.all(isWide ? AppSpacing.xl : AppSpacing.lg),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -335,7 +336,7 @@ class _AdmissionFormScreenState extends ConsumerState<AdmissionFormScreen> {
               ),
               const SizedBox(height: AppSpacing.xl),
 
-              // Identity + Contact + Course via shared widget
+              // Identity + Contact + Course + Fees via shared widget
               StudentFieldsForm(
                 controllers: _controllers,
                 values: _dropdowns,
@@ -351,72 +352,105 @@ class _AdmissionFormScreenState extends ConsumerState<AdmissionFormScreen> {
                   StudentFieldSection.course,
                 },
                 imagePickerController: _photoController,
-              ),
-
-              // Optional fields section
-              const _SectionHeader('Additional Information (Optional)'),
-              TextFormField(
-                controller: _religionCtrl,
-                decoration: const InputDecoration(labelText: 'Religion'),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              TextFormField(
-                controller: _casteCtrl,
-                decoration: const InputDecoration(labelText: 'Caste'),
-              ),
-              const SizedBox(height: AppSpacing.lg),
-
-              // Fees section
-              const _SectionHeader('Fees'),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: TextFormField(
-                      controller: _feesCtrl,
-                      keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(
-                        labelText: 'Amount (\u20B9) *',
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.md),
-                  Expanded(
-                    child: DropdownButtonFormField<String>(
-                      initialValue: _dropdowns['feeType'],
-                      decoration: const InputDecoration(
-                        labelText: 'Fee Type *',
-                      ),
-                      items: AppOptions.feeType
-                          .map(
-                            (option) => DropdownMenuItem<String>(
-                              value: option.value,
-                              child: Text(
-                                option.label,
-                                style: AppTypography.bodyMedium,
+                actionButton: isWide
+                    ? SizedBox(
+                        width: double.infinity,
+                        child: SizedBox(
+                          height: 50,
+                          child: FilledButton(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: AppColors.gold,
+                              foregroundColor: AppColors.navy,
+                              padding: const EdgeInsets.symmetric(vertical: 16),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(
+                                  AppRadius.md,
+                                ),
                               ),
                             ),
-                          )
-                          .toList(),
-                      onChanged: (value) {
-                        setState(() => _dropdowns['feeType'] = value);
-                      },
-                    ),
-                  ),
-                ],
+                            onPressed: _proceed,
+                            child: const Text(
+                              'Continue to Terms & Conditions',
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ),
+                      )
+                    : null,
               ),
 
-              const SizedBox(height: AppSpacing.xxl),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton(
-                  onPressed: _proceed,
-                  child: const Padding(
-                    padding: EdgeInsets.symmetric(vertical: AppSpacing.xs),
-                    child: Text('Continue to Terms & Conditions'),
+              if (!isWide) ...[
+                // Optional fields section (Mobile only)
+                const _SectionHeader('Additional Information (Optional)'),
+                TextFormField(
+                  controller: _religionCtrl,
+                  decoration: const InputDecoration(labelText: 'Religion'),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                TextFormField(
+                  controller: _casteCtrl,
+                  decoration: const InputDecoration(labelText: 'Caste'),
+                ),
+                const SizedBox(height: AppSpacing.lg),
+
+                // Fees section (Mobile only)
+                const _SectionHeader('Fees'),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: TextFormField(
+                        controller: _feesCtrl,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(
+                          labelText: 'Amount (\u20B9) *',
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(
+                      child: DropdownButtonFormField<String>(
+                        initialValue: _dropdowns['feeType'],
+                        decoration: const InputDecoration(
+                          labelText: 'Fee Type *',
+                        ),
+                        items: AppOptions.feeType
+                            .map(
+                              (option) => DropdownMenuItem<String>(
+                                value: option.value,
+                                child: Text(
+                                  option.label,
+                                  style: AppTypography.bodyMedium,
+                                ),
+                              ),
+                            )
+                            .toList(),
+                        onChanged: (value) {
+                          setState(() => _dropdowns['feeType'] = value);
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.xxl),
+                SizedBox(
+                  height: 50,
+                  width: double.infinity,
+                  child: FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.gold,
+                      foregroundColor: AppColors.navy,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                    ),
+                    onPressed: _proceed,
+                    child: const Text('Continue to Terms & Conditions'),
                   ),
                 ),
-              ),
+              ],
+
               const SizedBox(height: AppSpacing.xxl),
             ],
           ),
