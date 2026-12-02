@@ -119,7 +119,7 @@ class _CoursesPageState extends ConsumerState<CoursesPage> {
               const SizedBox(width: AppSpacing.md),
               // Max fee input
               SizedBox(
-                width: 150,
+                width: isWide ? 150 : 90,
                 child: _buildFeeField(),
               ),
             ],

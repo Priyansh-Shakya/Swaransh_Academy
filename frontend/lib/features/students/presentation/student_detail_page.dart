@@ -371,7 +371,7 @@ class _StudentDetailPageState extends ConsumerState<StudentDetailPage> {
                     const SizedBox(height: AppSpacing.xl),
                     _AdminFeeSection(studentId: student.id!),
                     const SizedBox(height: AppSpacing.xl),
-                    const StaffLineDivider(width: 56),
+                    const Center(child: StaffLineDivider(width: 56)),
                     const SizedBox(height: AppSpacing.xl),
                     PaymentHistoryWidget(
                       studentId: student.id!,
