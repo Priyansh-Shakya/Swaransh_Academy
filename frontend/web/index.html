@@ -37,6 +37,20 @@
   <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
   <script src="razorpay_bridge.js"></script>
 
+  <style>
+    .seo-content {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: -1px;
+      padding: 0;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+  </style>
+
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -52,8 +66,8 @@
   </script>
 </head>
 <body>
-  <!-- Real text for crawlers; hidden once the Flutter app is on screen -->
-  <div id="seo-content">
+  <!-- Real text for crawlers; visually hidden until removed on flutter-first-frame -->
+  <div id="seo-content" class="seo-content">
     <h1>Swaransh Academy – Official Performing Arts & Band Training Portal</h1>
     
     <p>
@@ -80,7 +94,13 @@
       </a>
     </p>
   </div>
-  <style>body:has(flutter-view) #seo-content { display: none; }</style>
+
+  <script>
+    window.addEventListener('flutter-first-frame', function () {
+      var el = document.getElementById('seo-content');
+      if (el) el.remove();
+    });
+  </script>
 
   <script src="flutter_bootstrap.js" async></script>
 </body>

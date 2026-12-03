@@ -490,8 +490,6 @@ class StudentFieldsForm extends StatelessWidget {
       );
     }
 
-    _dismissKeyboard();
-
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.md),
       child: ValueListenableBuilder<TextEditingValue>(
@@ -499,6 +497,7 @@ class StudentFieldsForm extends StatelessWidget {
         builder: (context, value, _) {
           return GestureDetector(
             onTap: () async {
+              _dismissKeyboard();
               if (isDate) {
                 DateTime initial = DateTime.now();
                 if (value.text.isNotEmpty) {
@@ -580,7 +579,6 @@ class StudentFieldsForm extends StatelessWidget {
     final rawValue = values[key];
     final value = (rawValue == null || rawValue.isEmpty) ? null : rawValue;
     final locked = _isLocked(key);
-    _dismissKeyboard();
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.md),
       child: locked
@@ -598,6 +596,7 @@ class StudentFieldsForm extends StatelessWidget {
                 color: AppColors.navy,
               ), // closed-state text
               decoration: InputDecoration(labelText: label),
+              onTap: _dismissKeyboard,
               items: options
                   .map(
                     (option) => DropdownMenuItem<String>(
@@ -650,7 +649,7 @@ class _ReadOnlyField extends StatelessWidget {
   }
 }
 
-//? Used to Disable Keyboard from opening again and again
+// Dismiss an existing text input when a picker or dropdown is opened.
 void _dismissKeyboard() {
   FocusManager.instance.primaryFocus?.unfocus();
 }

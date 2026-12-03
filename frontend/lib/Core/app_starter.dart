@@ -1,6 +1,7 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,6 +14,9 @@ import 'package:swaransh_academy/app/my_app.dart';
 class Bootstrap {
   static Future<void> initialize() async {
     WidgetsFlutterBinding.ensureInitialized();
+    if (kIsWeb) {
+      SemanticsBinding.instance.ensureSemantics();
+    }
 
     // 2. Hide ONLY the bottom navigation bar
     await SystemChrome.setEnabledSystemUIMode(
