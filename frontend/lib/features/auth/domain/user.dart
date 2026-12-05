@@ -13,11 +13,19 @@ class User {
   final String? fcmToken;
   final String? userId;
 
-  User copyWith({String? email, String? userName, String? fcmToken}) {
+  User copyWith({
+    String? email,
+    String? userName,
+    String? fcmToken,
+    String? role,
+    String? userId,
+  }) {
     return User(
       email: email ?? this.email,
       userName: userName ?? this.userName,
-      fcmToken: fcmToken ?? fcmToken,
+      fcmToken: fcmToken ?? this.fcmToken,
+      role: role ?? this.role,
+      userId: userId ?? this.userId,
     );
   }
 

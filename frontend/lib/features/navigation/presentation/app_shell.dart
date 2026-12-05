@@ -3,6 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:swaransh_academy/Core/auth/auth_notifier.dart';
 import 'package:swaransh_academy/Core/auth/user_role.dart';
+import 'package:swaransh_academy/Core/local_storage/shared_pref.dart';
+import 'package:swaransh_academy/Core/local_storage/web_session_storage.dart';
+import 'package:swaransh_academy/features/auth/data/users_api_service.dart';
+import 'package:swaransh_academy/features/auth/presentation/widgets/adminCodePannel.dart';
 
 import '../../../Core/theme/app_colors.dart';
 import '../../../Core/theme/app_spacing.dart';
@@ -21,6 +25,48 @@ class AppShell extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final role = ref.watch(currentRoleProvider);
+    final isSignedIn = ref.watch(isSignedInProvider);
+
+    // Prompt for post-OAuth Admin Verification if requested before redirect
+    if (isSignedIn && role != UserRole.admin) {
+      final pendingAdminPrompt = WebSessionStorage.getBool('pending_admin_prompt') ?? false;
+      if (pendingAdminPrompt) {
+        WidgetsBinding.instance.addPostFrameCallback((_) async {
+          WebSessionStorage.removeItem('pending_admin_prompt');
+          if (!context.mounted) return;
+          final code = await showDialog<String>(
+            context: context,
+            barrierDismissible: false,
+            builder: (ctx) => const AdminCodeDialog(),
+          );
+          if (code != null && code.isNotEmpty && context.mounted) {
+            try {
+              final isVerified = await ref.read(usersApiServiceProvider).verifyAdmin(code);
+              if (isVerified && context.mounted) {
+                await ref.read(authProvider.notifier).refreshRole();
+              } else if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Incorrect Admin Password'),
+                    backgroundColor: Color(0xFFC1473B),
+                  ),
+                );
+              }
+            } catch (e) {
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text('Verification error: $e'),
+                    backgroundColor: const Color(0xFFC1473B),
+                  ),
+                );
+              }
+            }
+          }
+        });
+      }
+    }
+
     final destinations = destinationsForRole(role);
     final width = MediaQuery.sizeOf(context).width;
     final useRail = width >= kRailBreakpoint;

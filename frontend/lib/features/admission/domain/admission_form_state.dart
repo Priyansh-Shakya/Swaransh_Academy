@@ -121,7 +121,33 @@ class AdmissionFormState {
 
   bool get isEmpty => name.isEmpty && contact.isEmpty && email.isEmpty;
 
+  factory AdmissionFormState.fromJson(Map<String, dynamic> json) =>
+      AdmissionFormState(
+        draftId: json['draft_id'] as String? ?? '',
+        imageUrl: json['image_url'] as String? ?? '',
+        name: json['name'] as String? ?? '',
+        fatherName: json['father_name'] as String? ?? '',
+        dob: json['dob'] as String? ?? '',
+        gender: json['gender'] as String?,
+        educationQualification: json['education_qualification'] as String?,
+        contact: json['contact'] as String? ?? '',
+        email: json['email'] as String? ?? '',
+        address: json['address'] as String? ?? '',
+        religion: json['religion'] as String? ?? '',
+        caste: json['caste'] as String? ?? '',
+        department: json['department'] as String? ?? '',
+        subject: json['subject'] as String? ?? '',
+        admissionType: json['admission_type'] as String? ?? '',
+        learningMode: json['learning_mode'] as String? ?? '',
+        batch: json['batch'] as String? ?? '',
+        startTime: json['start_time'] as String? ?? '',
+        endTime: json['end_time'] as String? ?? '',
+        fees: (json['fees'] as num?)?.toDouble(),
+        feeType: json['fee_type'] as String?,
+      );
+
   Map<String, dynamic> toJson() => {
+    'draft_id': draftId,
     'image_url': imageUrl,
     'name': name,
     'father_name': fatherName,

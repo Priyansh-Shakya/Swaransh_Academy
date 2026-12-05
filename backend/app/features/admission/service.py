@@ -1,3 +1,5 @@
+from uuid import UUID
+
 from app.core.enums import StudentStatus, UserRole
 from app.core.fcm_service import send_multiple_notifications, send_notification
 from app.core.helper import convert_enums_to_values
@@ -33,12 +35,36 @@ FIELDS = (
 
 async def create_admission_form(form: model.AdmissionFormCreate, user, db):
     """Create a new admission form"""
-    user_id = user['id']
+    raw_user_id = user['id']
+    user_uuid = UUID(str(raw_user_id)) if isinstance(raw_user_id, str) else raw_user_id
+    email = form.email or user.get('email') or ''
+    name = form.name or ''
+
+    # Ensure user record exists in public.users table by user_id or email
+    user_exists = await db.fetchrow("SELECT user_id FROM users WHERE user_id = $1", user_uuid)
+    if not user_exists and email:
+        email_user = await db.fetchrow("SELECT user_id FROM users WHERE email = $1", email)
+        if email_user:
+            print(f"Admission Form: Syncing existing user email {email} -> {user_uuid}")
+            await db.fetchrow("UPDATE users SET user_id = $1 WHERE email = $2", user_uuid, email)
+            user_exists = await db.fetchrow("SELECT user_id FROM users WHERE user_id = $1", user_uuid)
+
+    if not user_exists:
+        print(f"Admission Form: Auto-creating user profile for {user_uuid} ({email})")
+        await db.fetchrow(
+            """
+            INSERT INTO users (user_id, user_name, email, role)
+            VALUES ($1, $2, $3, 'guest')
+            ON CONFLICT (user_id) DO NOTHING;
+            """,
+            user_uuid, name, email
+        )
+
     data = form.model_dump(mode='python')
     data = convert_enums_to_values(data)
     print("Admission image url:", data['image_url'])
     values = [data[field] for field in FIELDS]
-    values.append(user_id) 
+    values.append(user_uuid)
     values.append(data["image_url"])
     row = await db.fetchrow(queries.create_addmision, *values)
     print("Admission Created:", row)
@@ -181,10 +207,10 @@ async def decline_form(admission_id: int, db):
 
 async def get_form_me(user, db):
     """Get admission forms for current user"""
-
-    rows = await db.fetch(queries.get_admission_me, user['id'])
+    user_uuid = UUID(str(user['id'])) if isinstance(user['id'], str) else user['id']
+    rows = await db.fetch(queries.get_admission_me, user_uuid)
    
-    result =  [dict(row) for row in rows]
+    result = [dict(row) for row in rows]
 
     print("My Admission Forms:\n", result)
     return result

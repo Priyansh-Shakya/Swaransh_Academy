@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:swaransh_academy/Core/local_storage/shared_pref.dart';
+import 'package:swaransh_academy/Core/local_storage/web_session_storage.dart';
+import 'package:swaransh_academy/features/auth/data/users_api_service.dart';
+import 'package:swaransh_academy/features/auth/presentation/widgets/adminCodePannel.dart';
 import 'package:swaransh_academy/features/role_select/presentation/selectedRoleprovider.dart';
 
 import '../../../Core/auth/auth_notifier.dart';
@@ -15,14 +19,67 @@ class RoleSelectPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final authState = ref.watch(authProvider);
+
+    // Show loading spinner while AuthNotifier is resolving initial session
+    if (authState.isLoading) {
+      return const Scaffold(
+        backgroundColor: AppColors.ivory,
+        body: Center(
+          child: CircularProgressIndicator(color: AppColors.navy),
+        ),
+      );
+    }
+
+    final currentRole = ref.watch(currentRoleProvider);
     final isSignedIn = ref.watch(isSignedInProvider);
-    debugPrint("ROLE SELECT PAGE: isSignedIn = $isSignedIn");
+    debugPrint("ROLE SELECT PAGE: isSignedIn = $isSignedIn, currentRole = $currentRole");
+
+    // Check if returning from Web Google OAuth needing post-auth Admin Password Verification
     if (isSignedIn) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (context.mounted) {
-          context.go('/home');
-        }
-      });
+      final pendingAdminPrompt = LocalStoragePref.pref.getBool('pending_admin_prompt') ?? false;
+      if (pendingAdminPrompt && currentRole != UserRole.admin) {
+        WidgetsBinding.instance.addPostFrameCallback((_) async {
+          LocalStoragePref.pref.remove('pending_admin_prompt');
+          if (!context.mounted) return;
+          final code = await showDialog<String>(
+            context: context,
+            barrierDismissible: false,
+            builder: (ctx) => const AdminCodeDialog(),
+          );
+          if (code != null && code.isNotEmpty && context.mounted) {
+            try {
+              final isVerified = await ref.read(usersApiServiceProvider).verifyAdmin(code);
+              if (isVerified && context.mounted) {
+                await ref.read(authProvider.notifier).refreshRole();
+                context.go('/home');
+              } else if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Incorrect Admin Password'),
+                    backgroundColor: Color(0xFFC1473B),
+                  ),
+                );
+              }
+            } catch (e) {
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text('Verification error: $e'),
+                    backgroundColor: const Color(0xFFC1473B),
+                  ),
+                );
+              }
+            }
+          }
+        });
+      } else {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (context.mounted) {
+            context.go('/home');
+          }
+        });
+      }
     }
 
     return Scaffold(
@@ -68,7 +125,13 @@ class RoleSelectPage extends ConsumerWidget {
                     title: 'Explore as Guest',
                     subtitle:
                         'Browse courses and academy info without signing in.',
-                    onTap: () => context.go('/home'),
+                    onTap: () {
+                      ref.read(selectedRoleProvider.notifier).state =
+                          UserRole.guest;
+                      WebSessionStorage.setItem('pending_role', 'guest');
+                      WebSessionStorage.removeItem('pending_admin_prompt');
+                      context.go('/home');
+                    },
                   ),
                   const SizedBox(height: AppSpacing.md),
                   _RoleCard(
@@ -80,6 +143,8 @@ class RoleSelectPage extends ConsumerWidget {
                     onTap: () {
                       ref.read(selectedRoleProvider.notifier).state =
                           UserRole.student;
+                      WebSessionStorage.setItem('pending_role', 'student');
+                      WebSessionStorage.removeItem('pending_admin_prompt');
                       context.push('/auth');
                     },
                   ),
@@ -93,6 +158,8 @@ class RoleSelectPage extends ConsumerWidget {
                     onTap: () {
                       ref.read(selectedRoleProvider.notifier).state =
                           UserRole.admin;
+                      WebSessionStorage.setItem('pending_role', 'admin');
+                      WebSessionStorage.setBool('pending_admin_prompt', true);
                       context.push('/auth');
                     },
                   ),

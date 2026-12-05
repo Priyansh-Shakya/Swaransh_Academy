@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' as supabase;
 import 'package:swaransh_academy/Core/fcm_service/tokenProvider.dart';
+import 'package:swaransh_academy/Core/local_storage/shared_pref.dart';
+import 'package:swaransh_academy/Core/local_storage/web_session_storage.dart';
 import 'package:swaransh_academy/features/admission/ai_assistant/data/ai_assistant_notifier.dart';
 import 'package:swaransh_academy/features/auth/data/provider.dart';
 import 'package:swaransh_academy/features/auth/data/users_api_service.dart';
@@ -105,13 +107,15 @@ class AuthNotifier extends AsyncNotifier<AppUser> {
 
       if (response.user == null) throw Exception('Sign-up failed');
 
-      final isAdmin = ref.read(adminVerificationProvider);
       final fcmToken = ref.read(fcmTokenProvider);
+
+      // Client NEVER sends 'admin' on user creation - always 'guest' or 'student'
+      final safeRole = (role == 'admin') ? 'guest' : (role ?? 'guest');
 
       final user = model.User(
         email: email,
         userName: displayName,
-        role: isAdmin ? 'admin' : role,
+        role: safeRole,
         fcmToken: fcmToken,
       );
 
@@ -127,19 +131,50 @@ class AuthNotifier extends AsyncNotifier<AppUser> {
     }
   }
 
-  Future<void> signInWithGoogle() async {
+  Future<void> signInWithGoogle({String? targetPath}) async {
     state = const AsyncValue.loading();
     try {
       // 1. Check for Mobile safely (kIsWeb must be checked first)
       if (!kIsWeb && (isAndroid || isIOS)) {
         await _nativeGoogleSignIn();
       } else {
-        // 2. Web and Desktop flow
+        // Save selected role to session storage so it survives web page reloads
+        final selectedRole = ref.read(selectedRoleProvider);
+
+        if (selectedRole == UserRole.admin) {
+          WebSessionStorage.setItem('pending_role', 'admin');
+          WebSessionStorage.setBool('pending_admin_prompt', true);
+        } else if (selectedRole == UserRole.student) {
+          WebSessionStorage.setItem('pending_role', 'student');
+          WebSessionStorage.removeItem('pending_admin_prompt');
+        } else {
+          final existingRole = WebSessionStorage.getItem('pending_role');
+          if (existingRole == 'admin') {
+            WebSessionStorage.setBool('pending_admin_prompt', true);
+          } else {
+            WebSessionStorage.setItem('pending_role', existingRole ?? 'guest');
+            WebSessionStorage.removeItem('pending_admin_prompt');
+          }
+        }
+
+        // Determine target path for OAuth redirect
+        String path = targetPath ?? '';
+        if (path.isEmpty || path == '/auth') {
+          final savedTarget = WebSessionStorage.getItem('pending_target_path');
+          if (savedTarget != null && savedTarget.isNotEmpty) {
+            path = savedTarget;
+            WebSessionStorage.removeItem('pending_target_path');
+          } else {
+            path = Uri.base.path;
+            if (path.isEmpty || path == '/auth') path = '/home';
+          }
+        }
+
+        final currentWebUrl = '${Uri.base.origin}$path';
+        debugPrint("Google OAuth redirectTo: $currentWebUrl (role: ${WebSessionStorage.getItem('pending_role')})");
         await _supabase.auth.signInWithOAuth(
           supabase.OAuthProvider.google,
-          redirectTo: kIsWeb
-              ? "https://swaransh-academy.web.app" //! WEB URL, or http://localhost:8080 when testing
-              : 'io.supabase.swaranshacademy://login-callback',
+          redirectTo: currentWebUrl,
         );
       }
     } catch (e, st) {
@@ -170,7 +205,46 @@ class AuthNotifier extends AsyncNotifier<AppUser> {
       return _makeUser(user, UserRole.admin);
     }
 
-    final user0 = await ref.read(usersApiServiceProvider).getCurrentUser();
+    var user0 = await ref.read(usersApiServiceProvider).getCurrentUser();
+
+    final selectedRole = ref.read(selectedRoleProvider);
+
+    // Read saved pending_role from storage (for Web OAuth reloads)
+    final savedRoleStr = WebSessionStorage.getItem('pending_role');
+
+    final targetRoleStr = (selectedRole != null)
+        ? selectedRole.name
+        : (savedRoleStr != null && savedRoleStr.isNotEmpty)
+            ? savedRoleStr
+            : null;
+
+    if (targetRoleStr == 'admin') {
+      WebSessionStorage.setBool('pending_admin_prompt', true);
+    }
+
+    // If no row exists in public.users (e.g. new Google OAuth web sign in/sign up), auto-create record
+    if (user0 == null) {
+      debugPrint("No profile row found in DB for user ${user.id} — attempting auto-creation");
+      try {
+        final fcmToken = ref.read(fcmTokenProvider);
+        // Client NEVER sends 'admin' on creation — always 'guest' or 'student'
+        final initialRole = (targetRoleStr == 'admin') ? 'guest' : (targetRoleStr ?? 'guest');
+        final newUser = model.User(
+          email: user.email ?? '',
+          userName: (user.userMetadata?['full_name'] as String?) ??
+              (user.userMetadata?['name'] as String?) ??
+              (user.userMetadata?['display_name'] as String?),
+          role: initialRole,
+          fcmToken: fcmToken,
+        );
+        debugPrint("Auto-creating user row for web auth: ${newUser.toJson()}");
+        await ref.read(usersApiServiceProvider).createUser(newUser);
+        user0 = await ref.read(usersApiServiceProvider).getCurrentUser();
+      } catch (e) {
+        debugPrint("Auto-create user row failed: $e");
+      }
+    }
+
     ref.read(currentUserProvider.notifier).state = user0;
 
     if (user0 == null) {

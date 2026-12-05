@@ -5,6 +5,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_web_plugins/url_strategy.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:swaransh_academy/Core/fcm_service/firebase_options.dart';
 import 'package:swaransh_academy/Core/fcm_service/service.dart';
@@ -15,6 +16,7 @@ class Bootstrap {
   static Future<void> initialize() async {
     WidgetsFlutterBinding.ensureInitialized();
     if (kIsWeb) {
+      usePathUrlStrategy();
       SemanticsBinding.instance.ensureSemantics();
     }
 

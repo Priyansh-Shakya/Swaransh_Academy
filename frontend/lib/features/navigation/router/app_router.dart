@@ -31,7 +31,7 @@ import '../presentation/chat_assistant_overlay.dart';
 /// list. If you add/reorder a destination, mirror it here.
 final appRouterProvider = Provider<GoRouter>((ref) {
   return GoRouter(
-    initialLocation: '/splash',
+    initialLocation: kIsWeb ? '/home' : '/splash',
     // redirect: (context, state) {
     //   debugPrint("Router Redirect Called");
     //   final isSignedIn = ref.watch(isSignedInProvider);

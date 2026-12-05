@@ -1,6 +1,8 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:swaransh_academy/Core/local_storage/shared_pref.dart';
 import 'package:swaransh_academy/Core/service/api_exceptions.dart';
 import 'package:swaransh_academy/features/auth/data/provider.dart';
 import 'package:swaransh_academy/features/auth/data/users_api_service.dart';
@@ -58,38 +60,15 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
     setState(() => _busy = true);
 
     final selectedRole = ref.read(selectedRoleProvider);
-
-    // Admin code check happens BEFORE any Supabase call
-    if (selectedRole == UserRole.admin) {
-      final isVerified = await _handlePostAuth();
-      if (!isVerified) {
-        if (mounted) {
-          setState(() => _busy = false);
-          _showError('Incorrect admin code');
-        }
-        return;
-      }
-    }
     ref.read(authProvider.notifier).authFlowInProgress = true;
+
     try {
       if (_isSignUp) {
-        //* First sign Up , then create user (inside signUp function), then Resolve user ...
-
         ref.read(authProvider.notifier).handlingSignUp = true;
 
-        //* Manual Admin Switch
-        if (selectedRole == UserRole.admin) {
-          debugPrint("Manually Changing Role to ADMIN in AUTH Screen");
-          ref.read(isAdminRoleProvider.notifier).state = UserRole.admin;
-        }
-
-        // 1. Supabase auth only
         final role = selectedRole?.name ?? UserRole.guest.name;
         debugPrint("Signing UP ...");
-        await ref
-            .read(authProvider.notifier)
-            .signUpWithEmail(
-              //? Create USER API inside ...
+        await ref.read(authProvider.notifier).signUpWithEmail(
               _emailCtrl.text.trim(),
               _passwordCtrl.text,
               _nameCtrl.text.trim(),
@@ -97,9 +76,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
             );
         if (!mounted) return;
 
-        debugPrint("Handling SignUp flow false");
         await ref.read(authProvider.notifier).refreshRole();
-        // 3. Now resolve real role from DB
         ref.read(authProvider.notifier).handlingSignUp = false;
         if (!mounted) return;
       } else {
@@ -110,12 +87,23 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
         if (!mounted) return;
       }
 
-      // This always runs for both sign-in and sign-up
+      // AFTER authentication completes: if Admin role was selected, verify admin code now
+      if (selectedRole == UserRole.admin) {
+        final isVerified = await _handlePostAuth();
+        if (!isVerified) {
+          if (mounted) {
+            setState(() => _busy = false);
+            _showError('Admin verification failed');
+          }
+          return;
+        }
+        await ref.read(authProvider.notifier).refreshRole();
+      }
+
       ref.read(selectedRoleProvider.notifier).state = null;
-      _onSuccess(); // ← now guaranteed to be called
+      _onSuccess();
     } catch (e) {
       debugPrint("ERROR: $e");
-
       if (mounted) _showError(e.toString());
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -128,57 +116,42 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
     final authNotifier = ref.read(authProvider.notifier);
     final selectedRole = ref.read(selectedRoleProvider);
     debugPrint("Selected ROLE: $selectedRole");
+
     try {
-      // Tell the auth subscription that THIS authentication
-      // is being explicitly handled by this screen.
       authNotifier.authFlowInProgress = true;
-      
-      if (selectedRole == UserRole.admin) {
-        final isVerified = await _handlePostAuth();
 
-        debugPrint(
-          "------------------ Verification result = "
-          "${isVerified ? "Successful" : "Failed"}",
-        );
-
-        if (!isVerified) {
-          return;
-        }
-      }
-
-      // IMPORTANT:
-      // selectedRole must STILL be admin here.
-      debugPrint(
-        "ROLE BEFORE GOOGLE AUTH: "
-        "${ref.read(selectedRoleProvider)}",
-      );
-
+      // 1. Authenticate with Google FIRST (no password dialog before account selection)
       debugPrint("========== ABOUT TO CALL GOOGLE AUTH ==========");
-
       await authNotifier.signInWithGoogle();
-
       debugPrint("========== GOOGLE AUTH COMPLETED ==========");
 
       if (!mounted) return;
 
-      // Only clear the role after the complete auth flow
-      // has consumed it.
-      ref.read(selectedRoleProvider.notifier).state = null;
+      if (kIsWeb) {
+        // On Web, signInWithOAuth redirects browser to Google.
+        // Post-auth admin verification will run after returning from Google redirect.
+        return;
+      }
 
+      // 2. Mobile flow: Auth succeeded in-place. Verify admin password post-auth if needed.
+      if (selectedRole == UserRole.admin) {
+        final isVerified = await _handlePostAuth();
+        if (!isVerified) {
+          if (mounted) setState(() => _busy = false);
+          return;
+        }
+        await authNotifier.refreshRole();
+      }
+
+      ref.read(selectedRoleProvider.notifier).state = null;
       _onSuccess();
     } catch (e, stack) {
       debugPrint("GOOGLE AUTH ERROR: $e");
       debugPrintStack(stackTrace: stack);
-
-      if (mounted) {
-        _showError(e.toString());
-      }
+      if (mounted) _showError(e.toString());
     } finally {
       authNotifier.authFlowInProgress = false;
-
-      if (mounted) {
-        setState(() => _busy = false);
-      }
+      if (mounted) setState(() => _busy = false);
     }
   }
 
@@ -220,7 +193,9 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
 
       ref.read(adminVerificationProvider.notifier).state = isVerified;
 
-      if (!isVerified) {
+      if (isVerified) {
+        await LocalStoragePref.pref.setString('pending_role', 'admin');
+      } else {
         if (mounted) {
           setState(() => _busy = false);
 
@@ -296,10 +271,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                 ),
               ),
               const SizedBox(height: AppSpacing.sm),
-              Text(
-                'Swaransh Academy',
-                style: AppTypography.headlineLarge,
-              ),
+              Text('Swaransh Academy', style: AppTypography.headlineLarge),
               const SizedBox(height: 4),
               Center(
                 child: FractionallySizedBox(
@@ -328,7 +300,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                     vertical: 4,
                   ),
                   decoration: BoxDecoration(
-                    color: AppColors.navy.withOpacity(0.08),
+                    color: AppColors.navy.withValues(alpha: 0.08),
                     borderRadius: BorderRadius.circular(AppRadius.pill),
                   ),
                   child: Row(
@@ -398,13 +370,11 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                     color: AppColors.textSecondary,
                     size: 20,
                   ),
-                  onPressed: () => setState(
-                    () => _obscurePassword = !_obscurePassword,
-                  ),
+                  onPressed: () =>
+                      setState(() => _obscurePassword = !_obscurePassword),
                 ),
                 validator: (v) {
-                  if (v == null || v.isEmpty)
-                    return 'Please enter a password';
+                  if (v == null || v.isEmpty) return 'Please enter a password';
                   if (_isSignUp && v.length < 6)
                     return 'Password must be at least 6 characters';
                   return null;
@@ -428,9 +398,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                           padding: const EdgeInsets.symmetric(
                             vertical: AppSpacing.xs,
                           ),
-                          child: Text(
-                            _isSignUp ? 'Create Account' : 'Sign In',
-                          ),
+                          child: Text(_isSignUp ? 'Create Account' : 'Sign In'),
                         ),
                 ),
               ),
@@ -443,9 +411,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
           children: [
             const Expanded(child: Divider()),
             Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.md,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
               child: Text(
                 'or',
                 style: AppTypography.bodySmall.copyWith(
@@ -465,9 +431,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
             style: OutlinedButton.styleFrom(
               backgroundColor: Colors.white,
               side: const BorderSide(color: AppColors.divider),
-              padding: const EdgeInsets.symmetric(
-                vertical: AppSpacing.md,
-              ),
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
             ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -544,7 +508,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
               border: Border.all(color: AppColors.divider),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withOpacity(0.06),
+                  color: Colors.black.withValues(alpha: 0.06),
                   blurRadius: 32,
                   offset: const Offset(0, 12),
                 ),

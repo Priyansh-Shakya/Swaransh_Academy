@@ -37,9 +37,11 @@ migrate_working_dir/
 # Ignore frontend environment variables
 frontend/.env
 
-# Ignore backend environment variables
+# Ignore backend environment variables and credentials
 backend/app/.env
 backend/.env
+backend/client_secret.json
+backend/app/client_secret.json
 backend/app/swaransh-academy-firebase-adminsdk-fbsvc-b9f828e561.json
 
 # Ignore frontend build outputs
@@ -64,3 +66,4 @@ frontend/android/app/release
 android/key.properties
 android/*.jks
 android/*.keystorebackend/.env
+backend/client_secret.json

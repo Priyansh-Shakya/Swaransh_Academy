@@ -1,6 +1,9 @@
+import 'dart:convert';
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:swaransh_academy/Core/local_storage/web_session_storage.dart';
 
 import '../domain/admission_form_record.dart';
 import '../domain/admission_form_state.dart';
@@ -9,7 +12,18 @@ import 'admission_api_service.dart';
 /// Holds in-progress form state across all three funnel screens.
 class AdmissionFormNotifier extends Notifier<AdmissionFormState> {
   @override
-  AdmissionFormState build() => AdmissionFormState(draftId: _generateId());
+  AdmissionFormState build() {
+    final savedJsonStr = WebSessionStorage.getItem('pending_admission_form_json');
+    if (savedJsonStr != null && savedJsonStr.isNotEmpty) {
+      try {
+        final Map<String, dynamic> map = jsonDecode(savedJsonStr);
+        return AdmissionFormState.fromJson(map);
+      } catch (e) {
+        debugPrint("Failed to restore admission form draft: $e");
+      }
+    }
+    return AdmissionFormState(draftId: _generateId());
+  }
 
   static String _generateId() {
     final rand = Random.secure();
@@ -19,6 +33,14 @@ class AdmissionFormNotifier extends Notifier<AdmissionFormState> {
 
   void update(AdmissionFormState Function(AdmissionFormState) updater) {
     state = updater(state);
+    _saveDraft();
+  }
+
+  void _saveDraft() {
+    try {
+      final jsonStr = jsonEncode(state.toJson());
+      WebSessionStorage.setItem('pending_admission_form_json', jsonStr);
+    } catch (_) {}
   }
 
   void prefill(String department, String subject, double? fees) {
@@ -29,9 +51,13 @@ class AdmissionFormNotifier extends Notifier<AdmissionFormState> {
       prefillSubject: subject,
       fees: fees,
     );
+    _saveDraft();
   }
 
-  void reset() => state = const AdmissionFormState();
+  void reset() {
+    state = const AdmissionFormState();
+    WebSessionStorage.removeItem('pending_admission_form_json');
+  }
 
   /// POST /admissionForm using the current in-memory state.
   /// No parameters — the notifier owns the data, not the caller.
@@ -42,6 +68,7 @@ class AdmissionFormNotifier extends Notifier<AdmissionFormState> {
           .read(admissionApiServiceProvider)
           .postAdmissionForm(state.toJson());
       state = state.copyWith(isSubmitting: false, submittedFormId: result.id);
+      WebSessionStorage.removeItem('pending_admission_form_json');
       return result.id;
     } catch (e) {
       state = state.copyWith(isSubmitting: false);

@@ -1,8 +1,11 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:swaransh_academy/Core/auth/auth_notifier.dart';
 import 'package:swaransh_academy/Core/enums/form_fields.dart';
+import 'package:swaransh_academy/Core/local_storage/shared_pref.dart';
+import 'package:swaransh_academy/Core/local_storage/web_session_storage.dart';
 import 'package:swaransh_academy/Core/widgets/image_picker_field.dart';
 
 import '../../../Core/theme/app_colors.dart';
@@ -142,7 +145,7 @@ class _AdmissionFormScreenState extends ConsumerState<AdmissionFormScreen> {
         : s.department;
   }
 
-  void _saveToNotifier() async {
+  Future<bool> _saveToNotifier() async {
     setState(() => _proceeding = true);
     try {
       final photoUrl = await _photoController.upload(
@@ -170,7 +173,7 @@ class _AdmissionFormScreenState extends ConsumerState<AdmissionFormScreen> {
         );
       }
       if (mounted) setState(() => _proceeding = false);
-      return;
+      return false;
     }
     debugPrint("Saving to notifier...");
     ref
@@ -199,6 +202,7 @@ class _AdmissionFormScreenState extends ConsumerState<AdmissionFormScreen> {
             feeType: _dropdowns['feeType'],
           ),
         );
+    return true;
   }
 
   String? _validate() {
@@ -262,14 +266,14 @@ class _AdmissionFormScreenState extends ConsumerState<AdmissionFormScreen> {
       return;
     }
 
+    final success = await _saveToNotifier();
+    if (!success) return;
+
     final isSignedIn = ref.read(isSignedInProvider);
     if (!isSignedIn) {
-      _saveToNotifier(); // save text fields so nothing's lost
-
       showAuthWall();
       return;
     } else {
-      _saveToNotifier();
       context.push('/admission/terms/apply');
     }
   }
@@ -287,6 +291,15 @@ class _AdmissionFormScreenState extends ConsumerState<AdmissionFormScreen> {
         builder: (_) => _AuthWallSheet(
           onSignIn: () {
             Navigator.pop(context);
+
+            if (kIsWeb) {
+              WebSessionStorage.setItem(
+                'pending_target_path',
+                '/admission/terms/apply',
+              );
+              WebSessionStorage.setItem('pending_role', 'guest');
+              WebSessionStorage.removeItem('pending_admin_prompt');
+            }
 
             final router = GoRouter.of(context);
 

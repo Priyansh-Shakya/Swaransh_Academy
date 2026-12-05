@@ -11,6 +11,7 @@ library;
 
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -187,10 +188,24 @@ class _SplashPageState extends ConsumerState<SplashPage>
   }
 
   Future<void> _coordinateRouting() async {
-    // 1. Kick off visual hold timer
+    // Web: Skip 3-second splash animation hold and route immediately
+    if (kIsWeb) {
+      try {
+        final authState = await ref.read(authProvider.future);
+        if (!mounted) return;
+        final currentRoute = GoRouterState.of(context).matchedLocation;
+        if (currentRoute == '/splash' || currentRoute == '/') {
+          context.go(authState.isAuthenticated ? '/home' : '/role-select');
+        }
+      } catch (_) {
+        if (mounted) context.go('/role-select');
+      }
+      return;
+    }
+
+    // Mobile: Standard 3-second animated brand moment
     final minTimer = Future.delayed(_introDuration + _minHoldDuration);
 
-    // 2. Await the underlying authProvider to finish loading from storage/network
     final authCheck = () async {
       try {
         final authState = await ref.read(authProvider.future);
@@ -206,19 +221,25 @@ class _SplashPageState extends ConsumerState<SplashPage>
       }
     }();
     debugPrint("AUTH CHECK FROM SPLASH: $authCheck");
-    // 3. Wait for BOTH to complete in parallel
+    
     final results = await Future.wait([minTimer, authCheck]);
     final bool isSignedIn = results[1] as bool;
     debugPrint("SPLASH: isSignedIn = $isSignedIn");
     if (!mounted) return;
 
-    // 4. Navigate directly — no flicker, no hop to /role-select
-    if (isSignedIn) {
-      debugPrint("SPLASH: Navigating to /home");
-      context.go('/home');
+    final currentRoute = GoRouterState.of(context).matchedLocation;
+    debugPrint("SPLASH: Current matched location = $currentRoute");
+
+    if (currentRoute == '/splash' || currentRoute == '/') {
+      if (isSignedIn) {
+        debugPrint("SPLASH: Navigating to /home");
+        context.go('/home');
+      } else {
+        debugPrint("SPLASH: Navigating to /role-select");
+        context.go('/role-select');
+      }
     } else {
-      debugPrint("SPLASH: Navigating to /role-select");
-      context.go('/role-select');
+      debugPrint("SPLASH: Preserving active deep-link route: $currentRoute");
     }
   }
 
