@@ -58,6 +58,6 @@ async def admin_verification(
     request: VerifyAdminPassword,
     db = Depends(get_db)
 ) -> bool:
-    return await service.verify_admin_and_set_role(request.password, user, db)
+    return await service.verify_admin_and_set_role(request.password, db)
 
 

@@ -131,7 +131,7 @@ async def check_user_role(user, db):
     return User(**dict_row)
 
 
-async def verify_admin_and_set_role(password: str, user, db) -> bool:
+async def verify_admin_and_set_role(password: str,  db) -> bool:
     # 1. Fetch the single row securely
     row = await db.fetchrow("SELECT value FROM config WHERE key='admin_verification_code'")
     
@@ -144,16 +144,17 @@ async def verify_admin_and_set_role(password: str, user, db) -> bool:
     print("VERIFICATION CODE FROM DB: ", stored_code)
     
     if password == stored_code:
-        user_uuid = UUID(str(user['id'])) if isinstance(user['id'], str) else user['id']
-        print(f"VERIFICATION SUCCESSFUL: Promoting user {user_uuid} to admin in DB")
-        query = """
-            UPDATE users
-            SET role = 'admin'
-            WHERE user_id = $1
-            RETURNING user_id, user_name, role, email, fcm_token, created_at;
-        """
-        updated_row = await db.fetchrow(query, user_uuid)
-        print("PROMOTED USER ROW RESULT:", updated_row)
         return True
+        #     user_uuid = UUID(str(user['id'])) if isinstance(user['id'], str) else user['id']
+        #     print(f"VERIFICATION SUCCESSFUL: Promoting user {user_uuid} to admin in DB")
+        #     query = """
+        #         UPDATE users
+        #         SET role = 'admin'
+        #         WHERE user_id = $1
+        #         RETURNING user_id, user_name, role, email, fcm_token, created_at;
+        #     """
+        #     updated_row = await db.fetchrow(query, user_uuid)
+        #     print("PROMOTED USER ROW RESULT:", updated_row)
+            
 
     return False
