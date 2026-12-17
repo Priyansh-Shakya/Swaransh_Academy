@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:swaransh_academy/Core/local_storage/shared_pref.dart';
 import 'package:swaransh_academy/Core/local_storage/web_session_storage.dart';
+import 'package:swaransh_academy/features/auth/data/provider.dart';
 import 'package:swaransh_academy/features/auth/data/users_api_service.dart';
 import 'package:swaransh_academy/features/auth/presentation/widgets/adminCodePannel.dart';
 import 'package:swaransh_academy/features/role_select/presentation/selectedRoleprovider.dart';
@@ -155,12 +156,20 @@ class RoleSelectPage extends ConsumerWidget {
                     title: 'Admin Access',
                     subtitle:
                         'Manage students, admissions, and academy settings.',
-                    onTap: () {
-                      ref.read(selectedRoleProvider.notifier).state =
-                          UserRole.admin;
-                      WebSessionStorage.setItem('pending_role', 'admin');
-                      WebSessionStorage.setBool('pending_admin_prompt', true);
-                      context.push('/auth');
+                    onTap: () async {
+                      final code = await showDialog<String>(
+                        context: context,
+                        barrierDismissible: false,
+                        builder: (ctx) => const AdminCodeDialog(),
+                      );
+                      if (code != null && code.isNotEmpty && context.mounted) {
+                        ref.read(selectedRoleProvider.notifier).state =
+                            UserRole.admin;
+                        ref.read(pendingAdminCodeProvider.notifier).state = code;
+                        WebSessionStorage.setItem('pending_admin_code', code);
+                        WebSessionStorage.setItem('pending_role', 'admin');
+                        context.push('/auth');
+                      }
                     },
                   ),
                   const SizedBox(height: AppSpacing.lg),

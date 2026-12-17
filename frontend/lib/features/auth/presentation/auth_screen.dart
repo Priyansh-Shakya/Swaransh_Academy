@@ -87,17 +87,25 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
         if (!mounted) return;
       }
 
-      // AFTER authentication completes: if Admin role was selected, verify admin code now
-      if (selectedRole == UserRole.admin) {
-        final isVerified = await _handlePostAuth();
-        if (!isVerified) {
-          if (mounted) {
-            setState(() => _busy = false);
-            _showError('Admin verification failed');
+      // AFTER authentication completes: check if a pending admin code is held in memory/storage
+      final pendingCode = ref.read(pendingAdminCodeProvider) ?? WebSessionStorage.getItem('pending_admin_code');
+      if (pendingCode != null && pendingCode.isNotEmpty) {
+        try {
+          final isVerified = await ref.read(usersApiServiceProvider).verifyAdmin(pendingCode);
+          ref.read(pendingAdminCodeProvider.notifier).state = null;
+          WebSessionStorage.removeItem('pending_admin_code');
+          if (isVerified) {
+            await ref.read(authProvider.notifier).refreshRole();
+          } else {
+            if (mounted) _showError('Invalid Admin Code');
+            return;
           }
+        } catch (e) {
+          ref.read(pendingAdminCodeProvider.notifier).state = null;
+          WebSessionStorage.removeItem('pending_admin_code');
+          if (mounted) _showError('Admin verification failed: $e');
           return;
         }
-        await ref.read(authProvider.notifier).refreshRole();
       }
 
       ref.read(selectedRoleProvider.notifier).state = null;
@@ -120,7 +128,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
     try {
       authNotifier.authFlowInProgress = true;
 
-      // 1. Authenticate with Google FIRST (no password dialog before account selection)
+      // 1. Authenticate with Google FIRST
       debugPrint("========== ABOUT TO CALL GOOGLE AUTH ==========");
       await authNotifier.signInWithGoogle();
       debugPrint("========== GOOGLE AUTH COMPLETED ==========");
@@ -129,18 +137,29 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
 
       if (kIsWeb) {
         // On Web, signInWithOAuth redirects browser to Google.
-        // Post-auth admin verification will run after returning from Google redirect.
+        // Post-auth admin verification will run in AppShell after returning from Google redirect.
         return;
       }
 
-      // 2. Mobile flow: Auth succeeded in-place. Verify admin password post-auth if needed.
-      if (selectedRole == UserRole.admin) {
-        final isVerified = await _handlePostAuth();
-        if (!isVerified) {
-          if (mounted) setState(() => _busy = false);
+      // 2. Mobile flow: Auth succeeded in-place. Verify held admin code post-auth
+      final pendingCode = ref.read(pendingAdminCodeProvider) ?? WebSessionStorage.getItem('pending_admin_code');
+      if (pendingCode != null && pendingCode.isNotEmpty) {
+        try {
+          final isVerified = await ref.read(usersApiServiceProvider).verifyAdmin(pendingCode);
+          ref.read(pendingAdminCodeProvider.notifier).state = null;
+          WebSessionStorage.removeItem('pending_admin_code');
+          if (isVerified) {
+            await ref.read(authProvider.notifier).refreshRole();
+          } else {
+            if (mounted) _showError('Invalid Admin Code');
+            return;
+          }
+        } catch (e) {
+          ref.read(pendingAdminCodeProvider.notifier).state = null;
+          WebSessionStorage.removeItem('pending_admin_code');
+          if (mounted) _showError('Admin verification failed: $e');
           return;
         }
-        await authNotifier.refreshRole();
       }
 
       ref.read(selectedRoleProvider.notifier).state = null;

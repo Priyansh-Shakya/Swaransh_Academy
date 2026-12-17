@@ -5,6 +5,7 @@ import 'package:swaransh_academy/Core/auth/auth_notifier.dart';
 import 'package:swaransh_academy/Core/auth/user_role.dart';
 import 'package:swaransh_academy/Core/local_storage/shared_pref.dart';
 import 'package:swaransh_academy/Core/local_storage/web_session_storage.dart';
+import 'package:swaransh_academy/features/auth/data/provider.dart';
 import 'package:swaransh_academy/features/auth/data/users_api_service.dart';
 import 'package:swaransh_academy/features/auth/presentation/widgets/adminCodePannel.dart';
 
@@ -27,40 +28,33 @@ class AppShell extends ConsumerWidget {
     final role = ref.watch(currentRoleProvider);
     final isSignedIn = ref.watch(isSignedInProvider);
 
-    // Prompt for post-OAuth Admin Verification if requested before redirect
+    // Automatically verify held admin code post-OAuth redirect
     if (isSignedIn && role != UserRole.admin) {
-      final pendingAdminPrompt = WebSessionStorage.getBool('pending_admin_prompt') ?? false;
-      if (pendingAdminPrompt) {
+      final pendingCode = ref.read(pendingAdminCodeProvider) ?? WebSessionStorage.getItem('pending_admin_code');
+      if (pendingCode != null && pendingCode.isNotEmpty) {
         WidgetsBinding.instance.addPostFrameCallback((_) async {
-          WebSessionStorage.removeItem('pending_admin_prompt');
-          if (!context.mounted) return;
-          final code = await showDialog<String>(
-            context: context,
-            barrierDismissible: false,
-            builder: (ctx) => const AdminCodeDialog(),
-          );
-          if (code != null && code.isNotEmpty && context.mounted) {
-            try {
-              final isVerified = await ref.read(usersApiServiceProvider).verifyAdmin(code);
-              if (isVerified && context.mounted) {
-                await ref.read(authProvider.notifier).refreshRole();
-              } else if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Incorrect Admin Password'),
-                    backgroundColor: Color(0xFFC1473B),
-                  ),
-                );
-              }
-            } catch (e) {
-              if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text('Verification error: $e'),
-                    backgroundColor: const Color(0xFFC1473B),
-                  ),
-                );
-              }
+          ref.read(pendingAdminCodeProvider.notifier).state = null;
+          WebSessionStorage.removeItem('pending_admin_code');
+          try {
+            final isVerified = await ref.read(usersApiServiceProvider).verifyAdmin(pendingCode);
+            if (isVerified) {
+              await ref.read(authProvider.notifier).refreshRole();
+            } else if (context.mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Invalid Admin Code'),
+                  backgroundColor: Color(0xFFC1473B),
+                ),
+              );
+            }
+          } catch (e) {
+            if (context.mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text('Admin verification error: $e'),
+                  backgroundColor: const Color(0xFFC1473B),
+                ),
+              );
             }
           }
         });

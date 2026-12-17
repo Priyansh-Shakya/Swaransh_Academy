@@ -227,8 +227,7 @@ class AuthNotifier extends AsyncNotifier<AppUser> {
       debugPrint("No profile row found in DB for user ${user.id} — attempting auto-creation");
       try {
         final fcmToken = ref.read(fcmTokenProvider);
-        // Client NEVER sends 'admin' on creation — always 'guest' or 'student'
-        final initialRole = (targetRoleStr == 'admin') ? 'guest' : (targetRoleStr ?? 'guest');
+        final initialRole = targetRoleStr ?? 'guest';
         final newUser = model.User(
           email: user.email ?? '',
           userName: (user.userMetadata?['full_name'] as String?) ??

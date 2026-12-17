@@ -9,3 +9,4 @@ final userApiServiceProvider = Provider<ApiService<User>>((ref) {
 });
 
 final adminVerificationProvider = StateProvider<bool>((ref) => false);
+final pendingAdminCodeProvider = StateProvider<String?>((ref) => null);

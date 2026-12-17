@@ -56,8 +56,9 @@ async def get_user_role(user  = Depends(get_current_user), db = Depends(get_db))
 @router.post('/admin/verification')
 async def admin_verification(
     request: VerifyAdminPassword,
+    user = Depends(get_current_user),
     db = Depends(get_db)
 ) -> bool:
-    return await service.verify_admin_and_set_role(request.password, db)
+    return await service.verify_admin_and_set_role(request.password, user, db)
 
 
