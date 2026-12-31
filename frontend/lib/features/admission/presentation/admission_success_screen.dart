@@ -94,7 +94,7 @@ class _AdmissionSuccessScreenState
                     child: FilledButton(
                       onPressed: () {
                         ref.read(admissionFormProvider.notifier).reset();
-                        context.go('/home');
+                        context.go('/feed');
                       },
                       child: const Text('Back to Home'),
                     ),

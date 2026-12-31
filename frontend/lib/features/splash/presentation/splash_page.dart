@@ -1,12 +1,12 @@
 /// Shown once per cold app start - not gated on auth/session resolution,
-/// just a fixed-duration brand moment before routing to /home.
+/// just a fixed-duration brand moment before routing to /feed.
 ///
 /// Timing (standard Flutter splash conventions, nothing exotic):
 ///  0ms    - logo starts fading + scaling in
 ///  600ms  - logo settled, staff-line motif starts drawing in
 ///  900ms  - staff line settled
 ///  ~1600ms onward - brief hold
-///  2200ms - navigate to /home (StatefulShellRoute root)
+///  2200ms - navigate to /feed (StatefulShellRoute root)
 library;
 
 import 'dart:math' as math;
@@ -195,7 +195,7 @@ class _SplashPageState extends ConsumerState<SplashPage>
         if (!mounted) return;
         final currentRoute = GoRouterState.of(context).matchedLocation;
         if (currentRoute == '/splash' || currentRoute == '/') {
-          context.go(authState.isAuthenticated ? '/home' : '/role-select');
+          context.go(authState.isAuthenticated ? '/feed' : '/role-select');
         }
       } catch (_) {
         if (mounted) context.go('/role-select');
@@ -221,7 +221,7 @@ class _SplashPageState extends ConsumerState<SplashPage>
       }
     }();
     debugPrint("AUTH CHECK FROM SPLASH: $authCheck");
-    
+
     final results = await Future.wait([minTimer, authCheck]);
     final bool isSignedIn = results[1] as bool;
     debugPrint("SPLASH: isSignedIn = $isSignedIn");
@@ -232,8 +232,8 @@ class _SplashPageState extends ConsumerState<SplashPage>
 
     if (currentRoute == '/splash' || currentRoute == '/') {
       if (isSignedIn) {
-        debugPrint("SPLASH: Navigating to /home");
-        context.go('/home');
+        debugPrint("SPLASH: Navigating to /feed");
+        context.go('/feed');
       } else {
         debugPrint("SPLASH: Navigating to /role-select");
         context.go('/role-select');

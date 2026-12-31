@@ -21,7 +21,7 @@ class AuthScreen extends ConsumerStatefulWidget {
   const AuthScreen({super.key, this.onSuccess});
 
   /// Called after auth + role verification completes successfully.
-  /// Defaults to context.go('/home') if null.
+  /// Defaults to context.go('/feed') if null.
   final VoidCallback? onSuccess;
 
   @override
@@ -54,33 +54,29 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   }
 
   Future<void> _submitEmail() async {
-    debugPrint(
-      "Name ${_nameCtrl.text} , email ${_emailCtrl.text} , pass ${_passwordCtrl.text}",
-    );
     if (!_formKey.currentState!.validate()) return;
     setState(() => _busy = true);
 
     final selectedRole = ref.read(selectedRoleProvider);
-    ref.read(authProvider.notifier).authFlowInProgress = true;
+    String? adminCode;
+    final authNotifier = ref.read(authProvider.notifier);
+    authNotifier.authFlowInProgress = true;
 
     try {
-      // If Admin role was chosen, prompt for code if not collected yet
+      // Email auth must collect a fresh code in this screen's memory. Older
+      // versions persisted this code and could silently reuse it later.
+      ref.read(pendingAdminCodeProvider.notifier).state = null;
+      WebSessionStorage.removeItem('pending_admin_code');
       if (selectedRole == UserRole.admin) {
-        var code = ref.read(pendingAdminCodeProvider) ??
-            WebSessionStorage.getItem('pending_admin_code');
-        if (code == null || code.isEmpty) {
-          final enteredCode = await showDialog<String>(
-            context: context,
-            barrierDismissible: false,
-            builder: (ctx) => const AdminCodeDialog(),
-          );
-          if (enteredCode == null || enteredCode.isEmpty) {
-            if (mounted) setState(() => _busy = false);
-            return;
-          }
-          ref.read(pendingAdminCodeProvider.notifier).state = enteredCode;
-          WebSessionStorage.setItem('pending_admin_code', enteredCode);
+        final enteredCode = await showDialog<String>(
+          context: context,
+          barrierDismissible: false,
+          builder: (ctx) => const AdminCodeDialog(),
+        );
+        if (enteredCode == null || enteredCode.isEmpty) {
+          return;
         }
+        adminCode = enteredCode;
       }
 
       if (_isSignUp) {
@@ -109,17 +105,12 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
         if (!mounted) return;
       }
 
-      // AFTER authentication completes: check if a pending admin code is held in memory/storage
-      final pendingCode =
-          ref.read(pendingAdminCodeProvider) ??
-          WebSessionStorage.getItem('pending_admin_code');
-      if (pendingCode != null && pendingCode.isNotEmpty) {
+      // Verification is authenticated by the backend, so it runs after auth.
+      if (adminCode != null) {
         try {
           final isVerified = await ref
               .read(usersApiServiceProvider)
-              .verifyAdmin(pendingCode);
-          ref.read(pendingAdminCodeProvider.notifier).state = null;
-          WebSessionStorage.removeItem('pending_admin_code');
+              .verifyAdmin(adminCode);
           if (isVerified) {
             await ref.read(authProvider.notifier).refreshRole();
           } else {
@@ -127,8 +118,6 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
             return;
           }
         } catch (e) {
-          ref.read(pendingAdminCodeProvider.notifier).state = null;
-          WebSessionStorage.removeItem('pending_admin_code');
           if (mounted) _showError('Admin verification failed: $e');
           return;
         }
@@ -140,6 +129,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
       debugPrint("ERROR: $e");
       if (mounted) _showError(e.toString());
     } finally {
+      authNotifier.authFlowInProgress = false;
       if (mounted) setState(() => _busy = false);
     }
   }
@@ -156,7 +146,8 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
 
       // If Admin role was chosen, prompt for code if not collected yet
       if (selectedRole == UserRole.admin) {
-        var code = ref.read(pendingAdminCodeProvider) ??
+        var code =
+            ref.read(pendingAdminCodeProvider) ??
             WebSessionStorage.getItem('pending_admin_code');
         if (code == null || code.isEmpty) {
           final enteredCode = await showDialog<String>(
@@ -297,7 +288,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
     if (widget.onSuccess != null) {
       widget.onSuccess!();
     } else {
-      context.go('/home');
+      context.go('/feed');
     }
   }
 
@@ -546,7 +537,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
           child: TextButton(
             onPressed: () {
               ref.read(selectedRoleProvider.notifier).state = null;
-              context.canPop() ? context.pop() : context.go('/home');
+              context.canPop() ? context.pop() : context.go('/feed');
             },
             child: Text(
               'Continue as Guest',

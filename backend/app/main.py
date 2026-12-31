@@ -12,6 +12,7 @@ from app.features.courses.router import router as course_router
 from app.features.extra_config.admin_image import router as admin_image_router
 from app.features.payment.router import router as payment_router
 from app.features.profile.router import router as profile_router
+from app.features.posts.router import router as posts_router
 from app.features.student.router import router as student_router
 from app.features.users.router import router as user_router
 from app.features.student_birthday.router import router as birthday_router
@@ -92,8 +93,7 @@ app = FastAPI(
 @app.middleware("http")
 async def log_requests(request: Request, call_next):
     if request.method in ["POST", "PUT", "PATCH"]:
-        body = await request.body()
-        print(f"\n[INCOMING {request.method}] {request.url.path}: {body.decode('utf-8')}")
+        print(f"\n[INCOMING {request.method}] {request.url.path}")
     
     response = await call_next(request)
     return response
@@ -126,6 +126,7 @@ app.include_router(ai_assistant_router)
 app.include_router(payment_router)
 app.include_router(admission_router)
 app.include_router(profile_router)
+app.include_router(posts_router)
 app.include_router(admin_image_router)
 app.include_router(birthday_router)
 app.include_router(razorpay_webhook_router)

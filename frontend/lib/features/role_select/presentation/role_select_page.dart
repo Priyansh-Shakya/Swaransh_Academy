@@ -53,7 +53,7 @@ class RoleSelectPage extends ConsumerWidget {
               final isVerified = await ref.read(usersApiServiceProvider).verifyAdmin(code);
               if (isVerified && context.mounted) {
                 await ref.read(authProvider.notifier).refreshRole();
-                context.go('/home');
+                context.go('/feed');
               } else if (context.mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(
@@ -77,7 +77,7 @@ class RoleSelectPage extends ConsumerWidget {
       } else {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (context.mounted) {
-            context.go('/home');
+            context.go('/feed');
           }
         });
       }
@@ -131,7 +131,7 @@ class RoleSelectPage extends ConsumerWidget {
                           UserRole.guest;
                       WebSessionStorage.setItem('pending_role', 'guest');
                       WebSessionStorage.removeItem('pending_admin_prompt');
-                      context.go('/home');
+                      context.go('/feed');
                     },
                   ),
                   const SizedBox(height: AppSpacing.md),

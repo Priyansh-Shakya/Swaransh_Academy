@@ -5,10 +5,8 @@ import '../../../Core/auth/user_role.dart';
 /// One destination list, used to build BOTH the bottom nav bar (Android)
 /// and the nav rail (Windows) - so they can never drift out of sync.
 ///
-/// `/admission` is intentionally shared between roles: for guest/student
-/// it's "apply", for admin it's "review submitted forms". Same route,
-/// different screen content decided by role inside the page itself -
-/// keeps one nav entry instead of forking the route per role.
+/// `/admission` is available to guests who can apply and admins who review
+/// submitted forms. Students do not get an admission navigation entry.
 class NavDestination {
   const NavDestination({
     required this.path,
@@ -27,10 +25,17 @@ class NavDestination {
 
 const List<NavDestination> kAllDestinations = [
   NavDestination(
+    path: '/feed',
+    label: 'Feed',
+    icon: Icons.dynamic_feed_outlined,
+    selectedIcon: Icons.dynamic_feed,
+    roles: {UserRole.guest, UserRole.student, UserRole.admin},
+  ),
+  NavDestination(
     path: '/home',
-    label: 'Home',
-    icon: Icons.home_outlined,
-    selectedIcon: Icons.home,
+    label: 'Courses',
+    icon: Icons.menu_book_outlined,
+    selectedIcon: Icons.menu_book_outlined,
     roles: {UserRole.guest, UserRole.student, UserRole.admin},
   ),
   NavDestination(
@@ -47,7 +52,7 @@ const List<NavDestination> kAllDestinations = [
     label: 'Admission',
     icon: Icons.assignment_outlined,
     selectedIcon: Icons.assignment,
-    roles: {UserRole.guest, UserRole.student, UserRole.admin},
+    roles: {UserRole.guest, UserRole.admin},
   ),
   NavDestination(
     path: '/profile',

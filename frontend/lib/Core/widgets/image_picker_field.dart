@@ -405,6 +405,7 @@ class StorageBucket {
   static const String studentPhotos = 'student-photos';
   static const String admissionPhotos = 'admission-photos';
   static const String coursePhotos = 'course-images';
+  static const String postPhotos = 'post-images';
   static const String adminPhotos = 'admin-photos';
 }
 
@@ -429,6 +430,11 @@ class StoragePath {
     final ts = DateTime.now().millisecondsSinceEpoch;
     final url = 'courses/${ts}_photo${_ext(courseName)}';
     return url;
+  }
+
+  static String postPhoto(String userId, String filename) {
+    final ts = DateTime.now().millisecondsSinceEpoch;
+    return 'posts/$userId/${ts}_post${_ext(filename)}';
   }
 
   static String adminPhoto(String adminName, String userId) {

@@ -166,7 +166,7 @@ class AuthNotifier extends AsyncNotifier<AppUser> {
             WebSessionStorage.removeItem('pending_target_path');
           } else {
             path = Uri.base.path;
-            if (path.isEmpty || path == '/auth') path = '/home';
+            if (path.isEmpty || path == '/auth') path = '/feed';
           }
         }
 

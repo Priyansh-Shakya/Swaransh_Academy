@@ -16,6 +16,8 @@ import '../../courses/data/courses_repository.dart';
 import '../../courses/presentation/course_detail_page.dart';
 import '../../courses/presentation/course_form_page.dart';
 import '../../courses/presentation/courses_page.dart';
+import '../../posts/presentation/create_post_page.dart';
+import '../../posts/presentation/feed_page.dart';
 import '../../profile/presentation/profile_page.dart';
 import '../../settings/presentation/about_academy_page.dart';
 import '../../settings/presentation/settings_page.dart';
@@ -31,7 +33,7 @@ import '../presentation/chat_assistant_overlay.dart';
 /// list. If you add/reorder a destination, mirror it here.
 final appRouterProvider = Provider<GoRouter>((ref) {
   return GoRouter(
-    initialLocation: kIsWeb ? '/home' : '/splash',
+    initialLocation: kIsWeb ? '/feed' : '/splash',
     // redirect: (context, state) {
     //   debugPrint("Router Redirect Called");
     //   final isSignedIn = ref.watch(isSignedInProvider);
@@ -56,6 +58,20 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           );
         },
         branches: [
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/feed',
+                builder: (_, __) => const FeedPage(),
+                routes: [
+                  GoRoute(
+                    path: 'new',
+                    builder: (_, __) => const CreatePostPage(),
+                  ),
+                ],
+              ),
+            ],
+          ),
           StatefulShellBranch(
             routes: [
               GoRoute(

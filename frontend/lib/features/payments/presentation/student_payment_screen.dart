@@ -35,7 +35,7 @@ class _StudentPaymentScreenState extends ConsumerState<StudentPaymentScreen> {
             backgroundColor: AppColors.active,
           ),
         );
-        context.go('/home');
+        context.go('/feed');
       }
     } catch (e) {
       if (mounted) {

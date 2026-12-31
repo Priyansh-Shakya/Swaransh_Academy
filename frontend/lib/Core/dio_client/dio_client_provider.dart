@@ -26,7 +26,6 @@ final dioProvider = Provider<Dio>((ref) {
         debugPrint('========== DIO REQUEST ==========');
         debugPrint('METHOD: ${options.method}');
         debugPrint('URL: ${options.uri}');
-        debugPrint('HEADERS BEFORE: ${options.headers}');
 
         final supabase = ref.read(supabaseProvider);
         final session = supabase.auth.currentSession;
@@ -37,14 +36,8 @@ final dioProvider = Provider<Dio>((ref) {
           final token = session.accessToken;
 
           options.headers['Authorization'] = 'Bearer $token';
-
-          debugPrint('AUTH HEADER ATTACHED: YES');
-          debugPrint('TOKEN LENGTH: ${token.length}');
-        } else {
-          debugPrint('AUTH HEADER ATTACHED: NO — NO SESSION');
         }
 
-        debugPrint('HEADERS AFTER: ${options.headers}');
         debugPrint('================================');
 
         handler.next(options);
