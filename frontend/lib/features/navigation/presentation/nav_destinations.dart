@@ -29,7 +29,7 @@ const List<NavDestination> kAllDestinations = [
     label: 'Feed',
     icon: Icons.dynamic_feed_outlined,
     selectedIcon: Icons.dynamic_feed,
-    roles: {UserRole.student, UserRole.admin},
+    roles: {UserRole.student},
   ),
   NavDestination(
     path: '/home',
@@ -62,6 +62,13 @@ const List<NavDestination> kAllDestinations = [
     roles: {UserRole.student},
   ),
   NavDestination(
+    path: '/statistics',
+    label: 'Stats',
+    icon: Icons.query_stats_outlined,
+    selectedIcon: Icons.query_stats,
+    roles: {UserRole.admin},
+  ),
+  NavDestination(
     path: '/settings',
     label: 'Settings',
     icon: Icons.settings_outlined,
@@ -70,8 +77,32 @@ const List<NavDestination> kAllDestinations = [
   ),
 ];
 
-List<NavDestination> destinationsForRole(UserRole role) =>
-    kAllDestinations.where((d) => d.roles.contains(role)).toList();
+List<NavDestination> destinationsForRole(UserRole role) {
+  final destinations = kAllDestinations
+      .where((destination) => destination.roles.contains(role))
+      .toList();
+
+  if (role == UserRole.admin) {
+    return destinations
+        .map(
+          (destination) => destination.path == '/home'
+              ? NavDestination(
+                  path: destination.path,
+                  label: 'Home',
+                  icon: Icons.home_outlined,
+                  selectedIcon: Icons.home,
+                  roles: destination.roles,
+                )
+              : destination,
+        )
+        .toList();
+  }
+
+  return destinations;
+}
+
+int branchIndexForDestination(NavDestination destination) => kAllDestinations
+    .indexWhere((candidate) => candidate.path == destination.path);
 
 String defaultDestinationForRole(UserRole role) =>
-    role == UserRole.guest ? '/home' : '/feed';
+    role == UserRole.student ? '/feed' : '/home';

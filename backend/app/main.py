@@ -7,6 +7,7 @@ from sparse_ai import Client
 from sparse_ai.client import Providers
 from app.core.db import close_db, init_db
 from app.features.admission.router import router as admission_router
+from app.features.admin_reports.router import router as admin_reports_router
 from app.features.ai_assistant.router import router as ai_assistant_router
 from app.features.courses.router import router as course_router
 from app.features.extra_config.admin_image import router as admin_image_router
@@ -125,6 +126,7 @@ app.include_router(student_router)
 app.include_router(ai_assistant_router)
 app.include_router(payment_router)
 app.include_router(admission_router)
+app.include_router(admin_reports_router)
 app.include_router(profile_router)
 app.include_router(posts_router)
 app.include_router(admin_image_router)

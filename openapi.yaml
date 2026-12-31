@@ -75,6 +75,7 @@ tags:
   - name: Admission
   - name: Payments
   - name: AI Assistance
+  - name: Admin reports
 
 paths:
   /user:
@@ -197,6 +198,86 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/Course'
+
+  /admin/reports/courses:
+    get:
+      tags: [Admin reports]
+      summary: Get monthly course report
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ReportMonth'
+      responses:
+        '200':
+          description: Course counts and courses added during the selected month
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoursesReport'
+
+  /admin/reports/posts:
+    get:
+      tags: [Admin reports]
+      summary: Get monthly post report
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ReportMonth'
+      responses:
+        '200':
+          description: Post counts, likes, type totals, and recent posts
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PostsReport'
+
+  /admin/reports/admissions:
+    get:
+      tags: [Admin reports]
+      summary: Get monthly admissions report
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ReportMonth'
+      responses:
+        '200':
+          description: New student counts, active enrollment splits, and new students
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdmissionsReport'
+
+  /admin/reports/fees/overview:
+    get:
+      tags: [Admin reports]
+      summary: Get the monthly unpaid-student count
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ReportMonth'
+      responses:
+        '200':
+          description: Fee tile summary for the selected month
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeesOverview'
+
+  /admin/reports/fees:
+    get:
+      tags: [Admin reports]
+      summary: Get the monthly fees report
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ReportMonth'
+      responses:
+        '200':
+          description: Revenue, pending fees, payments, overdue students, and fee status rows
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeesReport'
 
   /student:
     post:
@@ -654,6 +735,15 @@ components:
       schema:
         type: integer
 
+    ReportMonth:
+      name: month
+      in: query
+      required: true
+      description: Calendar month in YYYY-MM format.
+      schema:
+        type: string
+        pattern: '^\d{4}-(0[1-9]|1[0-2])$'
+
   securitySchemes:
     bearerAuth:
       type: http
@@ -1100,6 +1190,311 @@ components:
           properties:
             subject_name:
               type: string
+
+    # ---------- Admin reports ----------
+
+    CourseReportItem:
+      type: object
+      required: [id, course_name, created_at]
+      properties:
+        id:
+          type: integer
+        course_name:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+
+    CoursesReport:
+      type: object
+      required: [month, total_active_courses, new_courses_count, new_courses]
+      properties:
+        month:
+          type: string
+        total_active_courses:
+          type: integer
+          description: Counts all current course rows because courses have no active flag.
+        new_courses_count:
+          type: integer
+        new_courses:
+          type: array
+          items:
+            $ref: '#/components/schemas/CourseReportItem'
+
+    PostTypeCount:
+      type: object
+      required: [post_type, count]
+      properties:
+        post_type:
+          type: string
+          enum: [text, photo]
+        count:
+          type: integer
+
+    PostReportItem:
+      type: object
+      required: [id, title, post_type, audience, created_at, like_count]
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        post_type:
+          type: string
+          enum: [text, photo]
+        audience:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        like_count:
+          type: integer
+
+    PostsReport:
+      type: object
+      required: [month, posts_created_count, likes_count, posts_by_type, latest_posts]
+      properties:
+        month:
+          type: string
+        posts_created_count:
+          type: integer
+        likes_count:
+          type: integer
+        posts_by_type:
+          type: array
+          items:
+            $ref: '#/components/schemas/PostTypeCount'
+        latest_posts:
+          type: array
+          items:
+            $ref: '#/components/schemas/PostReportItem'
+
+    SubjectStudentCount:
+      type: object
+      required: [subject_name, student_count]
+      properties:
+        subject_name:
+          type: string
+        student_count:
+          type: integer
+
+    BatchStudentCount:
+      type: object
+      required: [batch, student_count]
+      properties:
+        batch:
+          type: string
+          enum: [morning, evening]
+        student_count:
+          type: integer
+
+    StudentSubjectReportItem:
+      type: object
+      required: [subject_name, batch]
+      properties:
+        subject_name:
+          type: string
+        batch:
+          type: string
+          enum: [morning, evening]
+
+    NewStudentReportItem:
+      type: object
+      required: [id, name, date_of_joining, subjects]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        date_of_joining:
+          type: string
+          format: date
+        subjects:
+          type: array
+          items:
+            $ref: '#/components/schemas/StudentSubjectReportItem'
+
+    AdmissionsReport:
+      type: object
+      required:
+        - month
+        - new_admissions_count
+        - last_month_new_admissions_count
+        - total_active_students
+        - students_by_subject
+        - students_by_batch
+        - new_students
+      properties:
+        month:
+          type: string
+        new_admissions_count:
+          type: integer
+        last_month_new_admissions_count:
+          type: integer
+        total_active_students:
+          type: integer
+        students_by_subject:
+          type: array
+          items:
+            $ref: '#/components/schemas/SubjectStudentCount'
+        students_by_batch:
+          type: array
+          items:
+            $ref: '#/components/schemas/BatchStudentCount'
+        new_students:
+          type: array
+          items:
+            $ref: '#/components/schemas/NewStudentReportItem'
+
+    FeesOverview:
+      type: object
+      required: [month, unpaid_students_count]
+      properties:
+        month:
+          type: string
+        unpaid_students_count:
+          type: integer
+
+    FeePaymentModeSummary:
+      type: object
+      required: [mode, amount]
+      properties:
+        mode:
+          type: string
+          enum: [cash, upi, bank_transfer, card, other]
+        amount:
+          type: number
+
+    RecentFeePayment:
+      type: object
+      required: [id, student_id, student_name, amount, paid_on, mode]
+      properties:
+        id:
+          type: integer
+        student_id:
+          type: integer
+        student_name:
+          type: string
+        amount:
+          type: number
+        paid_on:
+          type: string
+          format: date-time
+        mode:
+          type: string
+
+    FeeMonthDue:
+      type: object
+      required: [month, amount]
+      properties:
+        month:
+          type: string
+          description: Calendar month in YYYY-MM format.
+        amount:
+          type: number
+
+    FeeStudentReportItem:
+      type: object
+      required:
+        - student_id
+        - scholar_no
+        - name
+        - subjects
+        - contact
+        - monthly_fee
+        - monthly_fee_note
+        - amount_due
+        - this_month_due
+        - arrears
+        - arrears_by_month
+        - paid_till
+        - status
+        - overdue_cycles
+      properties:
+        student_id:
+          type: integer
+          description: Stable row identifier; scholar_no may be null.
+        scholar_no:
+          type: [string, "null"]
+        name:
+          type: string
+        subjects:
+          type: array
+          items:
+            type: string
+        contact:
+          type: [string, "null"]
+        monthly_fee:
+          type: number
+          description: Monthly equivalent of the current fee installment.
+        monthly_fee_note:
+          type: [string, "null"]
+          description: Explains conversion for non-monthly fee plans.
+        amount_due:
+          type: number
+          description: This month's due plus unpaid earlier months.
+        this_month_due:
+          type: number
+        arrears:
+          type: number
+        arrears_by_month:
+          type: array
+          items:
+            $ref: '#/components/schemas/FeeMonthDue'
+        paid_till:
+          type: [string, "null"]
+          format: date
+        status:
+          type: string
+          enum: [paid, unpaid]
+        overdue_cycles:
+          type: integer
+          description: Number of scheduled fee cycles that remain unpaid.
+
+    FeesReport:
+      type: object
+      required:
+        - month
+        - amount_collected
+        - amount_pending
+        - paid_students_count
+        - unpaid_students_count
+        - year_to_date_revenue
+        - payment_modes
+        - recent_payments
+        - overdue_students
+        - students
+      properties:
+        month:
+          type: string
+        amount_collected:
+          type: number
+        amount_pending:
+          type: number
+        paid_students_count:
+          type: integer
+        unpaid_students_count:
+          type: integer
+        year_to_date_revenue:
+          type: number
+          description: Collected revenue from January through the selected month.
+        payment_modes:
+          type: array
+          items:
+            $ref: '#/components/schemas/FeePaymentModeSummary'
+        recent_payments:
+          type: array
+          items:
+            $ref: '#/components/schemas/RecentFeePayment'
+        overdue_students:
+          type: array
+          items:
+            $ref: '#/components/schemas/FeeStudentReportItem'
+        students:
+          type: array
+          items:
+            $ref: '#/components/schemas/FeeStudentReportItem'
 
     # ---------- Payments ----------
 

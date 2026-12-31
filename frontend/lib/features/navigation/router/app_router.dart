@@ -18,12 +18,15 @@ import '../../courses/data/courses_repository.dart';
 import '../../courses/presentation/course_detail_page.dart';
 import '../../courses/presentation/course_form_page.dart';
 import '../../courses/presentation/courses_page.dart';
+import '../../home/presentation/home_page.dart';
 import '../../posts/presentation/create_post_page.dart';
 import '../../posts/presentation/feed_page.dart';
 import '../../profile/presentation/profile_page.dart';
 import '../../settings/presentation/about_academy_page.dart';
 import '../../settings/presentation/settings_page.dart';
 import '../../splash/presentation/splash_page.dart';
+import '../../statistics/presentation/statistics_fees_page.dart';
+import '../../statistics/presentation/statistics_page.dart';
 import '../../students/presentation/student_create_page.dart';
 import '../../students/presentation/student_detail_page.dart';
 import '../../students/presentation/students_page.dart';
@@ -36,7 +39,7 @@ import '../presentation/nav_destinations.dart';
 /// list. If you add/reorder a destination, mirror it here.
 final appRouterProvider = Provider<GoRouter>((ref) {
   return GoRouter(
-    initialLocation: kIsWeb ? '/feed' : '/splash',
+    initialLocation: kIsWeb ? '/' : '/splash',
     // redirect: (context, state) {
     //   debugPrint("Router Redirect Called");
     //   final isSignedIn = ref.watch(isSignedInProvider);
@@ -53,6 +56,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     //   return null;
     // },
     routes: [
+      GoRoute(
+        path: '/',
+        redirect: (context, state) async {
+          final user = await ref.read(authProvider.future);
+          return defaultDestinationForRole(user.role);
+        },
+      ),
       GoRoute(path: '/splash', builder: (_, __) => const SplashPage()),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
@@ -85,8 +95,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/home',
-                builder: (_, __) => const CoursesPage(),
+                builder: (_, __) => const HomePage(),
                 routes: [
+                  GoRoute(
+                    path: 'courses',
+                    builder: (_, __) => const CoursesPage(),
+                  ),
                   GoRoute(
                     path: 'course/new',
                     builder: (_, __) => const CourseFormPage(),
@@ -152,6 +166,20 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           StatefulShellBranch(
             routes: [
               GoRoute(
+                path: '/statistics',
+                builder: (_, __) => const StatisticsPage(),
+                routes: [
+                  GoRoute(
+                    path: 'fees',
+                    builder: (_, __) => const StatisticsFeesPage(),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
                 path: '/settings',
                 builder: (_, __) => const SettingsPage(),
                 routes: [
@@ -200,9 +228,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       // Routes to add alongside /splash (top-level, outside StatefulShellRoute):
       GoRoute(
         path: '/role-select',
-        builder: (_, state) => RoleSelectPage(
-          allowRoleChange: state.extra == true,
-        ),
+        builder: (_, state) =>
+            RoleSelectPage(allowRoleChange: state.extra == true),
       ),
       GoRoute(
         path: '/auth',

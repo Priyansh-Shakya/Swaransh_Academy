@@ -73,7 +73,8 @@ def get_tables_schema(tables: list[str]):
     """
     Return schema information only for the requested tables,
     including relevant enums and relationships.
-    Tables to search from ['students' , 'admissions' , 'courses' , 'payment' , 'users']
+    Tables: students, admissions, courses, payment, users, subjects,
+    student_subjects, admission_subjects, posts, post_likes.
     """
 
     schemas = {
@@ -210,6 +211,28 @@ def get_tables_schema(tables: list[str]):
             PRIMARY KEY(admission_id, subject_id)
         )""",
 
+        "posts":
+        """posts(
+            id*:uuid,
+            author_id*:uuid->auth.users.id,
+            post_type*:text{ text, photo },
+            title:text,
+            content:text,
+            attachment:text,
+            subject_id:bigint->subjects.id,
+            batch:text{ morning, evening },
+            created_at*:timestamptz,
+            updated_at*:timestamptz
+        )""",
+
+        "post_likes":
+        """post_likes(
+            post_id*:uuid->posts.id(CASCADE),
+            student_id*:uuid->auth.users.id(CASCADE),
+            created_at*:timestamptz,
+            PRIMARY KEY(post_id, student_id)
+        )""",
+
         "payment":
         """payment(
             id*:bigint,
@@ -277,6 +300,10 @@ def get_tables_schema(tables: list[str]):
             ("student_subjects", "subject_id -> subjects.id"),
             ("admission_subjects", "admission_id -> admissions.id (CASCADE)"),
             ("admission_subjects", "subject_id -> subjects.id"),
+            ("posts", "author_id -> auth.users.id"),
+            ("posts", "subject_id -> subjects.id"),
+            ("post_likes", "post_id -> posts.id (CASCADE)"),
+            ("post_likes", "student_id -> auth.users.id (CASCADE)"),
             ("payment", "student_id -> students.id (CASCADE)"),
             ("payment", "superseded_by -> payment.id (SET NULL)"),
         ],

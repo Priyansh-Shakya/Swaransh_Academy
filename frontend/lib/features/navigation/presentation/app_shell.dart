@@ -90,9 +90,9 @@ class AppShell extends ConsumerWidget {
     // IMPORTANT: `destinations` is a role-filtered subset of kAllDestinations,
     // but StatefulNavigationShell branch indices are fixed by the FULL list
     // (branch order in app_router.dart mirrors kAllDestinations exactly).
-    final branchIndices = destinations
-        .map((d) => kAllDestinations.indexOf(d))
-        .toList();
+    // Match by path because role-specific destinations can be copied with
+    // different labels/icons.
+    final branchIndices = destinations.map(branchIndexForDestination).toList();
 
     final selectedVisibleIndex = branchIndices.indexOf(
       navigationShell.currentIndex,
