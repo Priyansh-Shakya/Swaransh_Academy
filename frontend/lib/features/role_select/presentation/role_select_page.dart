@@ -156,20 +156,11 @@ class RoleSelectPage extends ConsumerWidget {
                     title: 'Admin Access',
                     subtitle:
                         'Manage students, admissions, and academy settings.',
-                    onTap: () async {
-                      final code = await showDialog<String>(
-                        context: context,
-                        barrierDismissible: false,
-                        builder: (ctx) => const AdminCodeDialog(),
-                      );
-                      if (code != null && code.isNotEmpty && context.mounted) {
-                        ref.read(selectedRoleProvider.notifier).state =
-                            UserRole.admin;
-                        ref.read(pendingAdminCodeProvider.notifier).state = code;
-                        WebSessionStorage.setItem('pending_admin_code', code);
-                        WebSessionStorage.setItem('pending_role', 'admin');
-                        context.push('/auth');
-                      }
+                    onTap: () {
+                      ref.read(selectedRoleProvider.notifier).state =
+                          UserRole.admin;
+                      WebSessionStorage.setItem('pending_role', 'admin');
+                      context.push('/auth');
                     },
                   ),
                   const SizedBox(height: AppSpacing.lg),

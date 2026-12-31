@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:swaransh_academy/Core/local_storage/shared_pref.dart';
+import 'package:swaransh_academy/Core/local_storage/web_session_storage.dart';
 import 'package:swaransh_academy/Core/service/api_exceptions.dart';
 import 'package:swaransh_academy/features/auth/data/provider.dart';
 import 'package:swaransh_academy/features/auth/data/users_api_service.dart';
@@ -63,12 +64,33 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
     ref.read(authProvider.notifier).authFlowInProgress = true;
 
     try {
+      // If Admin role was chosen, prompt for code if not collected yet
+      if (selectedRole == UserRole.admin) {
+        var code = ref.read(pendingAdminCodeProvider) ??
+            WebSessionStorage.getItem('pending_admin_code');
+        if (code == null || code.isEmpty) {
+          final enteredCode = await showDialog<String>(
+            context: context,
+            barrierDismissible: false,
+            builder: (ctx) => const AdminCodeDialog(),
+          );
+          if (enteredCode == null || enteredCode.isEmpty) {
+            if (mounted) setState(() => _busy = false);
+            return;
+          }
+          ref.read(pendingAdminCodeProvider.notifier).state = enteredCode;
+          WebSessionStorage.setItem('pending_admin_code', enteredCode);
+        }
+      }
+
       if (_isSignUp) {
         ref.read(authProvider.notifier).handlingSignUp = true;
 
         final role = selectedRole?.name ?? UserRole.guest.name;
         debugPrint("Signing UP ...");
-        await ref.read(authProvider.notifier).signUpWithEmail(
+        await ref
+            .read(authProvider.notifier)
+            .signUpWithEmail(
               _emailCtrl.text.trim(),
               _passwordCtrl.text,
               _nameCtrl.text.trim(),
@@ -88,10 +110,14 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
       }
 
       // AFTER authentication completes: check if a pending admin code is held in memory/storage
-      final pendingCode = ref.read(pendingAdminCodeProvider) ?? WebSessionStorage.getItem('pending_admin_code');
+      final pendingCode =
+          ref.read(pendingAdminCodeProvider) ??
+          WebSessionStorage.getItem('pending_admin_code');
       if (pendingCode != null && pendingCode.isNotEmpty) {
         try {
-          final isVerified = await ref.read(usersApiServiceProvider).verifyAdmin(pendingCode);
+          final isVerified = await ref
+              .read(usersApiServiceProvider)
+              .verifyAdmin(pendingCode);
           ref.read(pendingAdminCodeProvider.notifier).state = null;
           WebSessionStorage.removeItem('pending_admin_code');
           if (isVerified) {
@@ -128,7 +154,26 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
     try {
       authNotifier.authFlowInProgress = true;
 
-      // 1. Authenticate with Google FIRST
+      // If Admin role was chosen, prompt for code if not collected yet
+      if (selectedRole == UserRole.admin) {
+        var code = ref.read(pendingAdminCodeProvider) ??
+            WebSessionStorage.getItem('pending_admin_code');
+        if (code == null || code.isEmpty) {
+          final enteredCode = await showDialog<String>(
+            context: context,
+            barrierDismissible: false,
+            builder: (ctx) => const AdminCodeDialog(),
+          );
+          if (enteredCode == null || enteredCode.isEmpty) {
+            if (mounted) setState(() => _busy = false);
+            return;
+          }
+          ref.read(pendingAdminCodeProvider.notifier).state = enteredCode;
+          WebSessionStorage.setItem('pending_admin_code', enteredCode);
+        }
+      }
+
+      // Automatically launch Google Auth immediately!
       debugPrint("========== ABOUT TO CALL GOOGLE AUTH ==========");
       await authNotifier.signInWithGoogle();
       debugPrint("========== GOOGLE AUTH COMPLETED ==========");
@@ -142,10 +187,14 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
       }
 
       // 2. Mobile flow: Auth succeeded in-place. Verify held admin code post-auth
-      final pendingCode = ref.read(pendingAdminCodeProvider) ?? WebSessionStorage.getItem('pending_admin_code');
+      final pendingCode =
+          ref.read(pendingAdminCodeProvider) ??
+          WebSessionStorage.getItem('pending_admin_code');
       if (pendingCode != null && pendingCode.isNotEmpty) {
         try {
-          final isVerified = await ref.read(usersApiServiceProvider).verifyAdmin(pendingCode);
+          final isVerified = await ref
+              .read(usersApiServiceProvider)
+              .verifyAdmin(pendingCode);
           ref.read(pendingAdminCodeProvider.notifier).state = null;
           WebSessionStorage.removeItem('pending_admin_code');
           if (isVerified) {
