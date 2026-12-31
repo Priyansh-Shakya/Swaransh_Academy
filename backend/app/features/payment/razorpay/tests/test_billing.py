@@ -1,5 +1,6 @@
 import unittest
 from datetime import date
+from decimal import Decimal
 
 from app.features.payment.razorpay.billing import (
     coverage,
@@ -24,6 +25,7 @@ class TestBillingHelpers(unittest.TestCase):
     def test_fee_to_rupees(self):
         self.assertEqual(fee_to_rupees(2500.0), 2500)
         self.assertEqual(fee_to_rupees(500), 500)
+        self.assertEqual(fee_to_rupees(Decimal("1750.00")), 1750)
         with self.assertRaises(ValueError):
             fee_to_rupees(2500.50)  # Rejects paise
         with self.assertRaises(ValueError):

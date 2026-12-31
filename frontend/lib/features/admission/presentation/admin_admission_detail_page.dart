@@ -11,6 +11,7 @@ import '../../../Core/theme/app_typography.dart';
 import '../../../Core/theme/staff_line_divider.dart';
 import '../data/admission_notifier.dart';
 import '../domain/admission_form_record.dart';
+import '../../subjects/widgets/subject_enrollments_field.dart';
 
 class AdminAdmissionDetailPage extends ConsumerWidget {
   const AdminAdmissionDetailPage({super.key, required this.form});
@@ -117,20 +118,6 @@ class AdminAdmissionDetailPage extends ConsumerWidget {
                                 icon: Icons.cake_outlined,
                                 label: _formatDate(form.dob!),
                               ),
-                            if (form.batch?.isNotEmpty == true)
-                              _MiniDetail(
-                                icon: Icons.groups_2_outlined,
-                                label: form.batch!,
-                              ),
-                            if (form.startTime?.isNotEmpty == true &&
-                                form.endTime?.isNotEmpty == true)
-                              _MiniDetail(
-                                icon: Icons.schedule_outlined,
-                                label: _formatTimeRange(
-                                  form.startTime!,
-                                  form.endTime!,
-                                ),
-                              ),
                           ],
                         ),
                       ],
@@ -174,22 +161,16 @@ class AdminAdmissionDetailPage extends ConsumerWidget {
                         'Department',
                         form.department.replaceAll('_', ' '),
                       ),
-                      _InfoRow('Subject', form.subject),
+                      SubjectEnrollmentsField(
+                        value: form.subjects,
+                        editable: false,
+                        onChanged: (_) {},
+                      ),
                       _InfoRow(
                         'Admission Type',
                         form.admissionType.replaceAll('_', ' '),
                       ),
                       _InfoRow('Learning Mode', form.learningMode),
-                      if (form.batch != null && form.batch!.isNotEmpty)
-                        _InfoRow('Batch', form.batch!),
-                      if (form.startTime != null &&
-                          form.endTime != null &&
-                          form.startTime!.isNotEmpty &&
-                          form.endTime!.isNotEmpty)
-                        _InfoRow(
-                          'Timing',
-                          _formatTimeRange(form.startTime, form.endTime),
-                        ),
                     ],
                   ),
                   const SizedBox(height: AppSpacing.lg),
@@ -217,13 +198,13 @@ class AdminAdmissionDetailPage extends ConsumerWidget {
                   const SizedBox(height: AppSpacing.lg),
 
                   // ---- Fees ----
-                  if (form.fees != null)
+                  if (form.subjects.isNotEmpty)
                     _Section(
                       title: 'Fees',
                       children: [
                         _InfoRow(
                           'Amount',
-                          '\u20B9${form.fees!.toStringAsFixed(0)}',
+                          '\u20B9${form.fees.toStringAsFixed(0)}',
                         ),
                         if (form.feeType != null)
                           _InfoRow('Type', form.feeType!.replaceAll('_', ' ')),
@@ -422,11 +403,6 @@ class _StatusChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = switch (status) {
-      'Approved' => AppColors.active,
-      'Declined' => AppColors.error,
-      _ => AppColors.pendingPayment,
-    };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
@@ -472,23 +448,6 @@ class _MiniDetail extends StatelessWidget {
       ],
     );
   }
-}
-
-/// Converts "HH:mm:ss" or "HH:mm" (24h) -> "h:mm AM/PM"
-String _to12Hour(String time24) {
-  final parts = time24.split(':');
-  if (parts.length < 2) return time24;
-  final hour24 = int.tryParse(parts[0]) ?? 0;
-  final minute = parts[1].padLeft(2, '0');
-  final period = hour24 >= 12 ? 'PM' : 'AM';
-  int hour12 = hour24 % 12;
-  if (hour12 == 0) hour12 = 12;
-  return '$hour12:$minute $period';
-}
-
-String _formatTimeRange(String? start, String? end) {
-  if (start == null || end == null) return '—';
-  return '${_to12Hour(start)} - ${_to12Hour(end)}';
 }
 
 String _formatDate(DateTime? date) {

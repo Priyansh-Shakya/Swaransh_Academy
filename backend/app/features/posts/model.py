@@ -4,12 +4,16 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field, model_validator
 
+from app.core.enums import Batch
+
 
 class PostCreate(BaseModel):
     post_type: Literal['text', 'photo']
     title: str | None = Field(default=None, max_length=160)
     content: str | None = Field(default=None, max_length=5000)
     attachment: str | None = None
+    subject_id: int | None = Field(default=None, gt=0)
+    batch: Batch | None = None
 
     @model_validator(mode='after')
     def validate_content(self):
@@ -28,6 +32,8 @@ class PostRead(BaseModel):
     title: str | None
     content: str | None
     attachment: str | None
+    subject_id: int | None
+    batch: Batch | None
     created_at: datetime
     updated_at: datetime
     like_count: int

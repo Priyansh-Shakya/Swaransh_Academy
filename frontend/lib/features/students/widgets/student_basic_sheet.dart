@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:swaransh_academy/Core/utils/time_format.dart';
 import 'package:swaransh_academy/features/students/domain/student.dart';
 import 'package:swaransh_academy/features/students/helper.dart';
 import 'package:swaransh_academy/features/students/widgets/birthday_elements.dart';
+import 'package:swaransh_academy/features/subjects/widgets/subject_enrollments_field.dart';
 
 import '../../../../../Core/theme/app_colors.dart';
 import '../../../../../Core/theme/app_spacing.dart';
@@ -123,18 +123,15 @@ class StudentBasicSheet extends StatelessWidget {
           const StaffLineDivider(),
           const SizedBox(height: AppSpacing.lg),
 
-          _InfoRow(label: 'Subject', value: student.subject),
           _InfoRow(
             label: 'Admission Type',
             value: student.admissionType.replaceAll('_', ' '),
           ),
           _InfoRow(label: 'Learning Mode', value: student.learningMode),
-          _InfoRow(label: 'Batch', value: student.batch),
-          _InfoRow(
-            label: 'Timing',
-            value:
-                '${formatTime12Hour(student.startTime)} – '
-                '${formatTime12Hour(student.endTime)}',
+          SubjectEnrollmentsField(
+            value: student.subjects,
+            editable: false,
+            onChanged: (_) {},
           ),
           const SizedBox(height: AppSpacing.md),
         ],

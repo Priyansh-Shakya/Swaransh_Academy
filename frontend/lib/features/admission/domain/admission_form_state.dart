@@ -1,51 +1,38 @@
-/// Holds the in-progress admission form data across all three funnel
-/// screens (form → T&C → payment). Separate from Student/AdmissionForm
-/// contract schemas intentionally - this is UI state, not a DB record.
+import 'package:swaransh_academy/features/subjects/domain/subject.dart';
+
+/// In-progress admission data persisted across the funnel screens.
 class AdmissionFormState {
   const AdmissionFormState({
     this.draftId = '',
-    // Basic (StudentBasic fields)
     this.imageUrl = '',
     this.name = '',
     this.department = '',
-    this.subject = '',
+    this.subjects = const [],
     this.admissionType = '',
     this.learningMode = '',
-    this.batch = '',
-    this.startTime = '',
-    this.endTime = '',
-    // Personal
     this.fatherName = '',
     this.dob = '',
     this.gender,
     this.educationQualification,
-    // Contact
     this.contact = '',
     this.email = '',
     this.address = '',
-    // Optional
     this.religion = '',
     this.caste = '',
-    // Fees
-    this.fees,
     this.feeType,
-    // Pre-fill source
     this.prefillDepartment,
     this.prefillSubject,
-    // Submission
     this.isSubmitting = false,
     this.submittedFormId,
   });
+
   final String draftId;
   final String imageUrl;
   final String name;
   final String department;
-  final String subject;
+  final List<SubjectEnrollment> subjects;
   final String admissionType;
   final String learningMode;
-  final String batch;
-  final String startTime;
-  final String endTime;
   final String fatherName;
   final String dob;
   final String? gender;
@@ -55,24 +42,22 @@ class AdmissionFormState {
   final String address;
   final String religion;
   final String caste;
-  final double? fees;
   final String? feeType;
   final String? prefillDepartment;
   final String? prefillSubject;
   final bool isSubmitting;
-  final int? submittedFormId; // set after successful POST /admissionForm
+  final int? submittedFormId;
+
+  double get fees => totalSubjectFees(subjects);
 
   AdmissionFormState copyWith({
     String? draftId,
     String? imageUrl,
     String? name,
     String? department,
-    String? subject,
+    List<SubjectEnrollment>? subjects,
     String? admissionType,
     String? learningMode,
-    String? batch,
-    String? startTime,
-    String? endTime,
     String? fatherName,
     String? dob,
     String? gender,
@@ -82,69 +67,77 @@ class AdmissionFormState {
     String? address,
     String? religion,
     String? caste,
-    double? fees,
     String? feeType,
     String? prefillDepartment,
     String? prefillSubject,
     bool? isSubmitting,
     int? submittedFormId,
-  }) {
-    return AdmissionFormState(
-      imageUrl: imageUrl ?? this.imageUrl,
-      name: name ?? this.name,
-      department: department ?? this.department,
-      subject: subject ?? this.subject,
-      admissionType: admissionType ?? this.admissionType,
-      learningMode: learningMode ?? this.learningMode,
-      batch: batch ?? this.batch,
-      startTime: startTime ?? this.startTime,
-      endTime: endTime ?? this.endTime,
-      fatherName: fatherName ?? this.fatherName,
-      dob: dob ?? this.dob,
-      gender: gender ?? this.gender,
-      educationQualification:
-          educationQualification ?? this.educationQualification,
-      contact: contact ?? this.contact,
-      email: email ?? this.email,
-      address: address ?? this.address,
-      religion: religion ?? this.religion,
-      caste: caste ?? this.caste,
-      fees: fees ?? this.fees,
-      feeType: feeType ?? this.feeType,
-      prefillDepartment: prefillDepartment ?? this.prefillDepartment,
-      prefillSubject: prefillSubject ?? this.prefillSubject,
-      isSubmitting: isSubmitting ?? this.isSubmitting,
-      submittedFormId: submittedFormId ?? this.submittedFormId,
-      draftId: draftId ?? this.draftId,
-    );
-  }
+  }) => AdmissionFormState(
+    draftId: draftId ?? this.draftId,
+    imageUrl: imageUrl ?? this.imageUrl,
+    name: name ?? this.name,
+    department: department ?? this.department,
+    subjects: subjects ?? this.subjects,
+    admissionType: admissionType ?? this.admissionType,
+    learningMode: learningMode ?? this.learningMode,
+    fatherName: fatherName ?? this.fatherName,
+    dob: dob ?? this.dob,
+    gender: gender ?? this.gender,
+    educationQualification:
+        educationQualification ?? this.educationQualification,
+    contact: contact ?? this.contact,
+    email: email ?? this.email,
+    address: address ?? this.address,
+    religion: religion ?? this.religion,
+    caste: caste ?? this.caste,
+    feeType: feeType ?? this.feeType,
+    prefillDepartment: prefillDepartment ?? this.prefillDepartment,
+    prefillSubject: prefillSubject ?? this.prefillSubject,
+    isSubmitting: isSubmitting ?? this.isSubmitting,
+    submittedFormId: submittedFormId ?? this.submittedFormId,
+  );
 
   bool get isEmpty => name.isEmpty && contact.isEmpty && email.isEmpty;
 
-  factory AdmissionFormState.fromJson(Map<String, dynamic> json) =>
-      AdmissionFormState(
-        draftId: json['draft_id'] as String? ?? '',
-        imageUrl: json['image_url'] as String? ?? '',
-        name: json['name'] as String? ?? '',
-        fatherName: json['father_name'] as String? ?? '',
-        dob: json['dob'] as String? ?? '',
-        gender: json['gender'] as String?,
-        educationQualification: json['education_qualification'] as String?,
-        contact: json['contact'] as String? ?? '',
-        email: json['email'] as String? ?? '',
-        address: json['address'] as String? ?? '',
-        religion: json['religion'] as String? ?? '',
-        caste: json['caste'] as String? ?? '',
-        department: json['department'] as String? ?? '',
-        subject: json['subject'] as String? ?? '',
-        admissionType: json['admission_type'] as String? ?? '',
-        learningMode: json['learning_mode'] as String? ?? '',
-        batch: json['batch'] as String? ?? '',
-        startTime: json['start_time'] as String? ?? '',
-        endTime: json['end_time'] as String? ?? '',
-        fees: (json['fees'] as num?)?.toDouble(),
-        feeType: json['fee_type'] as String?,
+  factory AdmissionFormState.fromJson(Map<String, dynamic> json) {
+    final subjects = (json['subjects'] as List<dynamic>? ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .map(SubjectEnrollment.fromJson)
+        .toList();
+    if (subjects.isEmpty && (json['subject'] as String? ?? '').isNotEmpty) {
+      subjects.add(
+        SubjectEnrollment(
+          subjectName: json['subject'] as String,
+          batch: json['batch'] as String? ?? '',
+          startTime: json['start_time'] as String? ?? '',
+          endTime: json['end_time'] as String? ?? '',
+          fee: (json['fees'] as num?)?.toDouble(),
+        ),
       );
+    }
+
+    return AdmissionFormState(
+      draftId: json['draft_id'] as String? ?? '',
+      imageUrl: json['image_url'] as String? ?? '',
+      name: json['name'] as String? ?? '',
+      fatherName: json['father_name'] as String? ?? '',
+      dob: json['dob'] as String? ?? '',
+      gender: json['gender'] as String?,
+      educationQualification: json['education_qualification'] as String?,
+      contact: json['contact'] as String? ?? '',
+      email: json['email'] as String? ?? '',
+      address: json['address'] as String? ?? '',
+      religion: json['religion'] as String? ?? '',
+      caste: json['caste'] as String? ?? '',
+      department: json['department'] as String? ?? '',
+      subjects: subjects,
+      admissionType: json['admission_type'] as String? ?? '',
+      learningMode: json['learning_mode'] as String? ?? '',
+      feeType: json['fee_type'] as String?,
+      prefillDepartment: json['prefill_department'] as String?,
+      prefillSubject: json['prefill_subject'] as String?,
+    );
+  }
 
   Map<String, dynamic> toJson() => {
     'draft_id': draftId,
@@ -160,13 +153,11 @@ class AdmissionFormState {
     'religion': religion.isEmpty ? null : religion,
     'caste': caste.isEmpty ? null : caste,
     'department': department,
-    'subject': subject,
+    'subjects': subjects.map((subject) => subject.toJson()).toList(),
     'admission_type': admissionType,
     'learning_mode': learningMode,
-    'batch': batch,
-    'start_time': startTime,
-    'end_time': endTime,
-    'fees': fees,
     'fee_type': feeType,
+    'prefill_department': prefillDepartment,
+    'prefill_subject': prefillSubject,
   };
 }

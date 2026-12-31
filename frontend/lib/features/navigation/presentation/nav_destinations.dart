@@ -29,7 +29,7 @@ const List<NavDestination> kAllDestinations = [
     label: 'Feed',
     icon: Icons.dynamic_feed_outlined,
     selectedIcon: Icons.dynamic_feed,
-    roles: {UserRole.guest, UserRole.student, UserRole.admin},
+    roles: {UserRole.student, UserRole.admin},
   ),
   NavDestination(
     path: '/home',
@@ -72,3 +72,6 @@ const List<NavDestination> kAllDestinations = [
 
 List<NavDestination> destinationsForRole(UserRole role) =>
     kAllDestinations.where((d) => d.roles.contains(role)).toList();
+
+String defaultDestinationForRole(UserRole role) =>
+    role == UserRole.guest ? '/home' : '/feed';

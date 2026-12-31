@@ -348,6 +348,11 @@ class AuthNotifier extends AsyncNotifier<AppUser> {
   }
 
   String _friendlyError(Object e) {
+    if (e is supabase.AuthRetryableFetchException) {
+      return 'Could not reach the authentication server. Check your network '
+          'and Supabase URL, then try again.';
+    }
+
     if (e is supabase.AuthException) {
       return switch (e.message.toLowerCase()) {
         String m when m.contains('invalid login') =>

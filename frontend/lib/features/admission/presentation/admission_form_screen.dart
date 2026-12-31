@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:swaransh_academy/Core/auth/auth_notifier.dart';
 import 'package:swaransh_academy/Core/enums/form_fields.dart';
-import 'package:swaransh_academy/Core/local_storage/shared_pref.dart';
 import 'package:swaransh_academy/Core/local_storage/web_session_storage.dart';
 import 'package:swaransh_academy/Core/widgets/image_picker_field.dart';
 
@@ -14,6 +13,9 @@ import '../../../Core/theme/app_typography.dart';
 import '../../../Core/widgets/student_fields_form.dart';
 import '../data/admission_notifier.dart';
 import '../domain/admission_form_state.dart';
+import '../../subjects/data/subjects_api_service.dart';
+import '../../subjects/domain/subject.dart';
+import '../../subjects/widgets/subject_enrollments_field.dart';
 
 // ---- Required field keys (shown with * in label) ----
 const _requiredFields = {
@@ -26,13 +28,8 @@ const _requiredFields = {
   'email',
   'address',
   'department',
-  'subject',
   'admissionType',
   'learningMode',
-  'batch',
-  'startTime',
-  'endTime',
-  'fees',
   'feeType',
 };
 
@@ -54,7 +51,7 @@ class _AdmissionFormScreenState extends ConsumerState<AdmissionFormScreen> {
   // Separate controllers for fields outside StudentFieldsForm
   late final TextEditingController _religionCtrl;
   late final TextEditingController _casteCtrl;
-  late final TextEditingController _feesCtrl;
+  List<SubjectEnrollment> _subjects = const [];
 
   // Add at top of _AdmissionFormScreenState:
   String? _imageUrl;
@@ -66,7 +63,6 @@ class _AdmissionFormScreenState extends ConsumerState<AdmissionFormScreen> {
     super.initState();
     _religionCtrl = TextEditingController();
     _casteCtrl = TextEditingController();
-    _feesCtrl = TextEditingController();
 
     _controllers = {
       'name': TextEditingController(),
@@ -75,13 +71,9 @@ class _AdmissionFormScreenState extends ConsumerState<AdmissionFormScreen> {
       'contact': TextEditingController(),
       'email': TextEditingController(),
       'address': TextEditingController(),
-      'subject': TextEditingController(),
-      'startTime': TextEditingController(),
-      'endTime': TextEditingController(),
       // Unused in admission but StudentFieldsForm may reference these
       'scholarNo': TextEditingController(),
       'dateOfJoining': TextEditingController(),
-      'fees': _feesCtrl,
       'religion': _religionCtrl,
       'caste': _casteCtrl,
     };
@@ -92,7 +84,6 @@ class _AdmissionFormScreenState extends ConsumerState<AdmissionFormScreen> {
       'department': 'music',
       'admission_type': 'regular',
       'learning_mode': 'offline',
-      'batch': 'morning',
       'fee_type': 'monthly',
     };
 
@@ -122,12 +113,9 @@ class _AdmissionFormScreenState extends ConsumerState<AdmissionFormScreen> {
     _controllers['contact']!.text = s.contact;
     _controllers['email']!.text = s.email;
     _controllers['address']!.text = s.address;
-    _controllers['subject']!.text = s.prefillSubject ?? s.subject;
-    _controllers['startTime']!.text = s.startTime;
-    _controllers['endTime']!.text = s.endTime;
+    _subjects = s.subjects;
     _religionCtrl.text = s.religion;
     _casteCtrl.text = s.caste;
-    if (s.fees != null) _feesCtrl.text = s.fees!.toStringAsFixed(0);
 
     _dropdowns['admissionType'] = s.admissionType.isEmpty
         ? 'regular'
@@ -136,8 +124,6 @@ class _AdmissionFormScreenState extends ConsumerState<AdmissionFormScreen> {
     _dropdowns['learningMode'] = s.learningMode.isEmpty
         ? 'offline'
         : s.learningMode;
-
-    _dropdowns['batch'] = s.batch.isEmpty ? 'morning' : s.batch;
 
     _dropdowns['feeType'] = s.feeType ?? 'monthly';
     _dropdowns['department'] = (s.prefillDepartment?.isNotEmpty == true)
@@ -187,22 +173,31 @@ class _AdmissionFormScreenState extends ConsumerState<AdmissionFormScreen> {
             contact: _controllers['contact']!.text.trim(),
             email: _controllers['email']!.text.trim(),
             address: _controllers['address']!.text.trim(),
-            subject: _controllers['subject']!.text.trim(),
-            startTime: _controllers['startTime']!.text.trim(),
-            endTime: _controllers['endTime']!.text.trim(),
+            subjects: _resolvedSubjects(),
             religion: _religionCtrl.text.trim(),
             caste: _casteCtrl.text.trim(),
-            fees: double.tryParse(_feesCtrl.text.trim()),
             gender: _dropdowns['gender'],
             educationQualification: _dropdowns['educationQualification'],
             department: _dropdowns['department'] ?? '',
             admissionType: _dropdowns['admissionType'] ?? 'Regular',
             learningMode: _dropdowns['learningMode'] ?? 'Offline',
-            batch: _dropdowns['batch'] ?? 'Morning',
             feeType: _dropdowns['feeType'],
           ),
         );
     return true;
+  }
+
+  List<SubjectEnrollment> _resolvedSubjects() {
+    final catalog = ref.read(subjectsProvider).valueOrNull ?? const [];
+    return _subjects.map((enrollment) {
+      if (enrollment.subjectId != null) return enrollment;
+      final match = catalog
+          .where((subject) => subject.name == enrollment.subjectName)
+          .firstOrNull;
+      return match == null
+          ? enrollment
+          : enrollment.copyWith(subjectId: match.id);
+    }).toList();
   }
 
   String? _validate() {
@@ -212,11 +207,6 @@ class _AdmissionFormScreenState extends ConsumerState<AdmissionFormScreen> {
     final contact = _controllers['contact']!.text.trim();
     final email = _controllers['email']!.text.trim();
     final address = _controllers['address']!.text.trim();
-    final subject = _controllers['subject']!.text.trim();
-    final startTime = _controllers['startTime']!.text.trim();
-    final endTime = _controllers['endTime']!.text.trim();
-    final feesText = _feesCtrl.text.trim();
-    final fees = double.tryParse(feesText);
 
     if (name.isEmpty) return 'Please enter the student name.';
     if (fatherName.isEmpty) return 'Please enter the father\'s name.';
@@ -235,17 +225,22 @@ class _AdmissionFormScreenState extends ConsumerState<AdmissionFormScreen> {
     if (address.isEmpty) return 'Please enter the address.';
     if ((_dropdowns['department'] ?? '').isEmpty)
       return 'Please select a department.';
-    if (subject.isEmpty) return 'Please enter the subject.';
     if ((_dropdowns['admissionType'] ?? '').isEmpty)
       return 'Please select an admission type.';
     if ((_dropdowns['learningMode'] ?? '').isEmpty)
       return 'Please select a learning mode.';
-    if ((_dropdowns['batch'] ?? '').isEmpty) return 'Please select a batch.';
-    if (startTime.isEmpty) return 'Please enter class start time.';
-    if (endTime.isEmpty) return 'Please enter class end time.';
-    if (feesText.isEmpty) return 'Please enter the fee amount.';
-    if (fees == null || fees <= 0)
-      return 'Fee amount must be greater than zero.';
+    final resolved = _resolvedSubjects();
+    if (resolved.any(
+      (subject) =>
+          subject.startTime.isNotEmpty &&
+          subject.endTime.isNotEmpty &&
+          !subject.hasValidTimeRange,
+    )) {
+      return 'Each subject end time must be after its start time.';
+    }
+    if (resolved.isEmpty || resolved.any((subject) => !subject.isComplete)) {
+      return 'Add at least one complete subject enrollment, including its fee.';
+    }
     if ((_dropdowns['feeType'] ?? '').isEmpty)
       return 'Please select a fee type.';
     return null;
@@ -320,6 +315,21 @@ class _AdmissionFormScreenState extends ConsumerState<AdmissionFormScreen> {
     final formState = ref.watch(admissionFormProvider);
     _seedFromState(formState);
     final isWide = MediaQuery.sizeOf(context).width >= 900;
+    final catalog = ref.watch(subjectsProvider).valueOrNull ?? const [];
+    final prefill = formState.prefillSubject;
+    if (_subjects.isNotEmpty &&
+        _subjects.first.subjectId == null &&
+        prefill != null &&
+        catalog.isNotEmpty) {
+      final match = catalog
+          .where((subject) => subject.name == prefill)
+          .firstOrNull;
+      if (match != null)
+        _subjects = [
+          _subjects.first.copyWith(subjectId: match.id),
+          ..._subjects.skip(1),
+        ];
+    }
 
     return Scaffold(
       backgroundColor: AppColors.ivory,
@@ -349,7 +359,7 @@ class _AdmissionFormScreenState extends ConsumerState<AdmissionFormScreen> {
               ),
               const SizedBox(height: AppSpacing.xl),
 
-              // Identity + Contact + Course + Fees via shared widget
+              // Identity, contact, and general admission details.
               StudentFieldsForm(
                 controllers: _controllers,
                 values: _dropdowns,
@@ -368,31 +378,52 @@ class _AdmissionFormScreenState extends ConsumerState<AdmissionFormScreen> {
                 actionButton: isWide
                     ? SizedBox(
                         width: double.infinity,
-                        child: SizedBox(
-                          height: 50,
-                          child: FilledButton(
-                            style: FilledButton.styleFrom(
-                              backgroundColor: AppColors.gold,
-                              foregroundColor: AppColors.navy,
-                              padding: const EdgeInsets.symmetric(vertical: 16),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(
-                                  AppRadius.md,
-                                ),
-                              ),
+                        height: 50,
+                        child: FilledButton(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: AppColors.gold,
+                            foregroundColor: AppColors.navy,
+                            padding: const EdgeInsets.symmetric(vertical: 16),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(AppRadius.md),
                             ),
-                            onPressed: _proceed,
-                            child: const Text(
-                              'Continue to Terms & Conditions',
-                              style: TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w700,
-                              ),
+                          ),
+                          onPressed: _proceed,
+                          child: const Text(
+                            'Continue to Terms & Conditions',
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                         ),
                       )
                     : null,
+              ),
+              SubjectEnrollmentsField(
+                value: _subjects,
+                onChanged: (subjects) => setState(() => _subjects = subjects),
+              ),
+              DropdownButtonFormField<String>(
+                initialValue: _dropdowns['feeType'],
+                decoration: const InputDecoration(labelText: 'Fee Type *'),
+                style: Theme.of(context)
+                              .textTheme
+                              .titleMedium
+                              ?.copyWith(
+                                color: AppColors.navy,
+                                fontWeight: FontWeight.normal,
+                              ),
+                items: AppOptions.feeType
+                    .map(
+                      (option) => DropdownMenuItem<String>(
+                        value: option.value,
+                        child: Text(option.label),
+                      ),
+                    )
+                    .toList(),
+                onChanged: (value) =>
+                    setState(() => _dropdowns['feeType'] = value),
               ),
 
               if (!isWide) ...[
@@ -409,45 +440,7 @@ class _AdmissionFormScreenState extends ConsumerState<AdmissionFormScreen> {
                 ),
                 const SizedBox(height: AppSpacing.lg),
 
-                // Fees section (Mobile only)
-                const _SectionHeader('Fees'),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: TextFormField(
-                        controller: _feesCtrl,
-                        keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(
-                          labelText: 'Amount (\u20B9) *',
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: AppSpacing.md),
-                    Expanded(
-                      child: DropdownButtonFormField<String>(
-                        initialValue: _dropdowns['feeType'],
-                        decoration: const InputDecoration(
-                          labelText: 'Fee Type *',
-                        ),
-                        items: AppOptions.feeType
-                            .map(
-                              (option) => DropdownMenuItem<String>(
-                                value: option.value,
-                                child: Text(
-                                  option.label,
-                                  style: AppTypography.bodyMedium,
-                                ),
-                              ),
-                            )
-                            .toList(),
-                        onChanged: (value) {
-                          setState(() => _dropdowns['feeType'] = value);
-                        },
-                      ),
-                    ),
-                  ],
-                ),
+                // Fee type is global; each enrollment carries its own amount.
                 const SizedBox(height: AppSpacing.xxl),
                 SizedBox(
                   height: 50,

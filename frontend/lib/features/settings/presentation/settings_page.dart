@@ -55,7 +55,7 @@ class SettingsPage extends ConsumerWidget {
             title: 'Select Role',
             subtitle: 'Change your role to (Guest , Student , Admin)',
             onTap: () {
-              context.push('/role-select');
+              context.push('/role-select', extra: true);
             },
           ),
 
@@ -160,7 +160,7 @@ class SettingsPage extends ConsumerWidget {
               title: 'Select Role',
               subtitle: 'Change your role to (Guest , Student , Admin)',
               onTap: () {
-                context.push('/role-select');
+                context.push('/role-select', extra: true);
               },
             ),
 
@@ -297,9 +297,7 @@ class SettingsPage extends ConsumerWidget {
             style: FilledButton.styleFrom(backgroundColor: AppColors.error),
             onPressed: () async {
               Navigator.pop(ctx);
-              context.go('/feed');
               await ref.read(authProvider.notifier).signOut();
-              context.go('/role-select');
               if (context.mounted) context.go('/role-select');
             },
             child: const Text('Sign Out'),

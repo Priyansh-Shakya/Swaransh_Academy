@@ -1,4 +1,5 @@
 from uuid import UUID
+from decimal import Decimal
 
 from app.core.enums import StudentStatus, UserRole
 from app.core.fcm_service import send_multiple_notifications, send_notification
@@ -40,34 +41,91 @@ async def create_admission_form(form: model.AdmissionFormCreate, user, db):
     email = form.email or user.get('email') or ''
     name = form.name or ''
 
-    # Ensure user record exists in public.users table by user_id or email
-    user_exists = await db.fetchrow("SELECT user_id FROM users WHERE user_id = $1", user_uuid)
-    if not user_exists and email:
-        email_user = await db.fetchrow("SELECT user_id FROM users WHERE email = $1", email)
-        if email_user:
-            print(f"Admission Form: Syncing existing user email {email} -> {user_uuid}")
-            await db.fetchrow("UPDATE users SET user_id = $1 WHERE email = $2", user_uuid, email)
-            user_exists = await db.fetchrow("SELECT user_id FROM users WHERE user_id = $1", user_uuid)
-
-    if not user_exists:
-        print(f"Admission Form: Auto-creating user profile for {user_uuid} ({email})")
-        await db.fetchrow(
-            """
-            INSERT INTO users (user_id, user_name, email, role)
-            VALUES ($1, $2, $3, 'guest')
-            ON CONFLICT (user_id) DO NOTHING;
-            """,
-            user_uuid, name, email
-        )
-
     data = form.model_dump(mode='python')
     data = convert_enums_to_values(data)
-    print("Admission image url:", data['image_url'])
-    values = [data[field] for field in FIELDS]
-    values.append(user_uuid)
-    values.append(data["image_url"])
-    row = await db.fetchrow(queries.create_addmision, *values)
-    print("Admission Created:", row)
+    subjects = [
+        {
+            **enrollment,
+            "batch": enrollment["batch"].value
+            if hasattr(enrollment["batch"], "value")
+            else enrollment["batch"],
+        }
+        for enrollment in data.pop("subjects")
+    ]
+    if not subjects:
+        legacy_fields = ("subject", "batch", "start_time", "end_time", "fees")
+        if any(data.get(field) is None for field in legacy_fields):
+            raise HTTPException(
+                422,
+                "At least one subject enrollment is required with its schedule and fee.",
+            )
+        legacy_subject = await db.fetchrow(
+            "SELECT id FROM subjects WHERE name = btrim($1)", data["subject"]
+        )
+        if not legacy_subject:
+            raise HTTPException(422, f"Unknown subject: {data['subject']}")
+        legacy_batch = data["batch"]
+        subjects = [{
+            "subject_id": legacy_subject["id"],
+            "batch": legacy_batch.value
+            if hasattr(legacy_batch, "value")
+            else legacy_batch,
+            "start_time": data["start_time"],
+            "end_time": data["end_time"],
+            "fee": data["fees"],
+        }]
+    subject_names = await student_service.validate_subjects(subjects, db)
+    subjects = [
+        {**enrollment, "subject_name": subject_names[enrollment["subject_id"]]}
+        for enrollment in subjects
+    ]
+    first = subjects[0]
+    total_fee = sum((Decimal(str(item["fee"])) for item in subjects), Decimal(0))
+    data.update(
+        batch=first["batch"],
+        start_time=first["start_time"],
+        end_time=first["end_time"],
+        subject=first["subject_name"],
+        fees=total_fee,
+    )
+    values = [data[field] for field in FIELDS] + [user_uuid, data["image_url"]]
+
+    async with db.transaction():
+        user_exists = await db.fetchrow(
+            "SELECT user_id FROM users WHERE user_id = $1", user_uuid
+        )
+        if not user_exists and email:
+            email_user = await db.fetchrow(
+                "SELECT user_id FROM users WHERE email = $1", email
+            )
+            if email_user:
+                await db.execute(
+                    "UPDATE users SET user_id = $1 WHERE email = $2", user_uuid, email
+                )
+                user_exists = await db.fetchrow(
+                    "SELECT user_id FROM users WHERE user_id = $1", user_uuid
+                )
+        if not user_exists:
+            await db.execute(
+                """
+                INSERT INTO users (user_id, user_name, email, role)
+                VALUES ($1, $2, $3, 'guest')
+                ON CONFLICT (user_id) DO NOTHING
+                """,
+                user_uuid, name, email,
+            )
+
+        row = await db.fetchrow(queries.create_addmision, *values)
+        for enrollment in subjects:
+            await db.execute(
+                queries.insert_admission_subject_query,
+                row["id"],
+                enrollment["subject_id"],
+                enrollment["batch"],
+                enrollment["start_time"],
+                enrollment["end_time"],
+                Decimal(str(enrollment["fee"])),
+            )
 
     # Send notification to admin safely
     try:
@@ -86,7 +144,19 @@ async def create_admission_form(form: model.AdmissionFormCreate, user, db):
     except Exception as e:
         print(f"[FCM NON-BLOCKING ERROR] Admin notification skipped: {e}")
 
-    return dict(row)
+    return await _admission_response(row, db)
+
+
+async def _admission_response(row, db) -> dict:
+    result = dict(row)
+    if "id" in result and result["id"] is not None:
+        result["subjects"] = [
+            dict(enrollment)
+            for enrollment in await db.fetch(
+                queries.get_admission_subjects_query, result["id"]
+            )
+        ]
+    return result
 
 
 async def approve_form(admission_id: int, db, supabase):
@@ -97,7 +167,9 @@ async def approve_form(admission_id: int, db, supabase):
 
     admission = dict(admission_row)
 
-    await db.fetchrow(queries.approved_admission_form, admission_id)
+    enrollments = await db.fetch(queries.get_admission_subjects_query, admission_id)
+    if not enrollments:
+        raise HTTPException(422, "Admission form has no subject enrollments.")
 
     # Move photo from public admission bucket into private student bucket
     # before building student_data, since we need the new path for the insert.
@@ -115,12 +187,18 @@ async def approve_form(admission_id: int, db, supabase):
         'admission_type': admission['admission_type'],
         'learning_mode': admission['learning_mode'],
         'department': admission['department'],
-        'batch': admission['batch'],
         'education_qualification': admission['education_qualification'],
         'status': StudentStatus.pending_payment.value,
-        'start_time': admission['start_time'],
-        'end_time': admission['end_time'],
-        'subject': admission['subject'],
+        'subjects': [
+            {
+                "subject_id": enrollment["subject_id"],
+                "batch": enrollment["batch"],
+                "start_time": enrollment["start_time"],
+                "end_time": enrollment["end_time"],
+                "fee": enrollment["fee"],
+            }
+            for enrollment in enrollments
+        ],
         'courses': admission.get('courses'),
         'dob': admission['dob'],
         'father_name': admission['father_name'],
@@ -130,12 +208,13 @@ async def approve_form(admission_id: int, db, supabase):
         'caste': admission.get('caste'),
         'contact': admission.get('contact'),
         'email': admission['email'],
-        'fees': admission['fees'],
         'fee_type': admission['fee_type'],
         'image_url': new_image_path,  # <-- was missing entirely before
     }
     
-    student = await student_service.create_student(student_data, db)
+    async with db.transaction():
+        student = await student_service.create_student(student_data, db)
+        await db.fetchrow(queries.approved_admission_form, admission_id)
 
     # Promote the user from guest → student only after
     # the student record has been created successfully.
@@ -210,10 +289,7 @@ async def get_form_me(user, db):
     user_uuid = UUID(str(user['id'])) if isinstance(user['id'], str) else user['id']
     rows = await db.fetch(queries.get_admission_me, user_uuid)
    
-    result = [dict(row) for row in rows]
-
-    print("My Admission Forms:\n", result)
-    return result
+    return [await _admission_response(row, db) for row in rows]
 
 
 async def get_all_admissions(db, status: str | None = None):
@@ -223,4 +299,4 @@ async def get_all_admissions(db, status: str | None = None):
         rows = await db.fetch(query, status)
     else:
         rows = await db.fetch(queries.get_admission_form_list)
-    return [dict(row) for row in rows]
+    return [await _admission_response(row, db) for row in rows]

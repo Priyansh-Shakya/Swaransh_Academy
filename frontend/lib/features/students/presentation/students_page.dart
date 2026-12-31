@@ -42,9 +42,13 @@ class _StudentsPageState extends ConsumerState<StudentsPage> {
       final matchesSearch =
           q.isEmpty ||
           s.name.toLowerCase().contains(q) ||
-          s.subject.toLowerCase().contains(q);
+          s.subjects.any(
+            (subject) => subject.subjectName.toLowerCase().contains(q),
+          );
       final matchesDept = _filterDept == null || s.department == _filterDept;
-      final matchesBatch = _filterBatch == null || s.batch == _filterBatch;
+      final matchesBatch =
+          _filterBatch == null ||
+          s.subjects.any((subject) => subject.batch == _filterBatch);
       return matchesSearch && matchesDept && matchesBatch;
     }).toList();
 
@@ -183,7 +187,8 @@ class _StudentsPageState extends ConsumerState<StudentsPage> {
 
               data: (students) {
                 final filtered = _filtered(students);
-                final isWide = MediaQuery.sizeOf(context).width >= kRailBreakpoint;
+                final isWide =
+                    MediaQuery.sizeOf(context).width >= kRailBreakpoint;
 
                 if (filtered.isEmpty) {
                   return RefreshIndicator(
@@ -219,12 +224,13 @@ class _StudentsPageState extends ConsumerState<StudentsPage> {
                         parent: AlwaysScrollableScrollPhysics(),
                       ),
                       padding: const EdgeInsets.all(AppSpacing.md),
-                      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                        maxCrossAxisExtent: 480,
-                        mainAxisSpacing: AppSpacing.md,
-                        crossAxisSpacing: AppSpacing.md,
-                        childAspectRatio: 2.3,
-                      ),
+                      gridDelegate:
+                          const SliverGridDelegateWithMaxCrossAxisExtent(
+                            maxCrossAxisExtent: 480,
+                            mainAxisSpacing: AppSpacing.md,
+                            crossAxisSpacing: AppSpacing.md,
+                            childAspectRatio: 2.3,
+                          ),
                       itemCount: filtered.length,
                       itemBuilder: (context, i) {
                         final student = filtered[i];

@@ -97,7 +97,7 @@ class _StudentPaymentScreenState extends ConsumerState<StudentPaymentScreen> {
                           children: [
                             Text(form.name, style: AppTypography.titleLarge),
                             Text(
-                              '${form.department.replaceAll('_', ' ')} · ${form.subject}',
+                              '${form.department.replaceAll('_', ' ')} · ${form.subjectNames}',
                               style: AppTypography.bodySmall,
                             ),
                           ],
@@ -135,8 +135,8 @@ class _StudentPaymentScreenState extends ConsumerState<StudentPaymentScreen> {
                         ),
                       ),
                       Text(
-                        form.fees != null
-                            ? '\u20B9${form.fees!.toStringAsFixed(0)} / ${form.feeType?.replaceAll('_', ' ') ?? ''}'
+                        form.subjects.isNotEmpty
+                            ? '\u20B9${form.fees.toStringAsFixed(0)} / ${form.feeType?.replaceAll('_', ' ') ?? ''}'
                             : '—',
                         style: AppTypography.headlineMedium.copyWith(
                           color: AppColors.navy,

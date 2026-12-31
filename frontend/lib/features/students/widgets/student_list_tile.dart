@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:swaransh_academy/Core/utils/time_format.dart';
 import 'package:swaransh_academy/features/students/domain/student.dart';
 import 'package:swaransh_academy/features/students/widgets/birthday_elements.dart';
 
@@ -70,7 +69,8 @@ class StudentListTile extends StatelessWidget {
 
                     // Secondary: department · subject
                     Text(
-                      '${student.department.replaceAll('_', ' ')} · ${student.subject}',
+                      '${student.department.replaceAll('_', ' ')} · '
+                      '${student.subjects.map((subject) => subject.subjectName).join(', ')}',
                       style: AppTypography.bodyMedium.copyWith(
                         color: AppColors.textSecondary,
                       ),
@@ -82,14 +82,11 @@ class StudentListTile extends StatelessWidget {
                     // Tertiary: chips + Birthday badge
                     Row(
                       children: [
-                        _Chip(label: student.batch, color: deptColor),
-                        const SizedBox(width: AppSpacing.xs),
-                        _Chip(
-                          label:
-                              '${formatTime12Hour(student.startTime)} – '
-                              '${formatTime12Hour(student.endTime)}',
-                          color: AppColors.navy,
-                        ),
+                        if (student.subjects.isNotEmpty)
+                          _Chip(
+                            label: '${student.subjects.length} subject(s)',
+                            color: deptColor,
+                          ),
                         if (isBirthday) ...[
                           const SizedBox(width: AppSpacing.xs),
                           const _BirthdayChip(),

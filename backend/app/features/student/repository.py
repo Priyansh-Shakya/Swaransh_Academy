@@ -1,6 +1,5 @@
 """Repository for Student data access"""
 
-# Create student record
 create_student_query = """
 INSERT INTO students (
     user_id, name, admission_type, learning_mode, department, batch,
@@ -16,17 +15,9 @@ VALUES (
 RETURNING *;
 """
 
-# Get student by ID
-get_student_by_id_query = """
-SELECT * FROM students WHERE id = $1;
-"""
+get_student_by_id_query = "SELECT * FROM students WHERE id = $1;"
+get_all_students_query = "SELECT * FROM students;"
 
-# Get all students
-get_all_students_query = """
-SELECT * FROM students;
-"""
-
-# Update student
 update_student_query = """
 UPDATE students SET
     user_id = COALESCE($1, user_id),
@@ -58,27 +49,67 @@ UPDATE students SET
 WHERE id = $26
 RETURNING *;
 """
-#! WE WERE DEELING WITH SCHOLAR_NO NOT UPDATING ISSUE
 
-# Delete student
-delete_student_query = """
-DELETE FROM students WHERE id = $1;
+delete_student_query = "DELETE FROM students WHERE id = $1;"
+
+get_students_filtered_query = """
+SELECT s.*
+FROM students AS s
+WHERE
+    ($1::department IS NULL OR s.department = $1) AND
+    ($2::admission_type IS NULL OR s.admission_type = $2) AND
+    ($3::learning_mode IS NULL OR s.learning_mode = $3) AND
+    ($4::fee_type IS NULL OR s.fee_type = $4) AND
+    ($5::batch IS NULL OR EXISTS (
+        SELECT 1 FROM student_subjects ss
+        WHERE ss.student_id = s.id AND ss.batch = $5
+    )) AND
+    ($6::float IS NULL OR (
+        SELECT COALESCE(SUM(ss.fee), 0) FROM student_subjects ss
+        WHERE ss.student_id = s.id
+    ) >= $6) AND
+    ($7::float IS NULL OR (
+        SELECT COALESCE(SUM(ss.fee), 0) FROM student_subjects ss
+        WHERE ss.student_id = s.id
+    ) <= $7) AND
+    ($8::date IS NULL OR s.date_of_joining >= $8) AND
+    ($9::date IS NULL OR s.date_of_joining <= $9) AND
+    ($10::text IS NULL OR s.name ILIKE '%' || $10 || '%' OR s.email ILIKE '%' || $10 || '%')
+ORDER BY s.created_at DESC;
 """
 
-# Get students with filters
-get_students_filtered_query = """
-SELECT * FROM students
-WHERE (
-    ($1::department IS NULL OR department = $1) AND
-    ($2::admission_type IS NULL OR admission_type = $2) AND
-    ($3::learning_mode IS NULL OR learning_mode = $3) AND
-    ($4::fee_type IS NULL OR fee_type = $4) AND
-    ($5::batch IS NULL OR batch = $5) AND
-    ($6::float IS NULL OR fees >= $6) AND
-    ($7::float IS NULL OR fees <= $7) AND
-    ($8::date IS NULL OR date_of_joining >= $8) AND
-    ($9::date IS NULL OR date_of_joining <= $9) AND
-    ($10::text IS NULL OR name ILIKE '%' || $10 || '%' OR email ILIKE '%' || $10 || '%')
-)
-ORDER BY created_at DESC;
+get_subjects_query = """
+SELECT id, name, is_active
+FROM subjects
+WHERE is_active
+ORDER BY name;
+"""
+
+get_student_subjects_query = """
+SELECT ss.subject_id, subjects.name AS subject_name, ss.batch::text AS batch,
+       ss.start_time, ss.end_time, ss.fee
+FROM student_subjects AS ss
+JOIN subjects ON subjects.id = ss.subject_id
+WHERE ss.student_id = $1
+ORDER BY subjects.name;
+"""
+
+get_subjects_for_students_query = """
+SELECT ss.student_id, ss.subject_id, subjects.name AS subject_name,
+       ss.batch::text AS batch, ss.start_time, ss.end_time, ss.fee
+FROM student_subjects AS ss
+JOIN subjects ON subjects.id = ss.subject_id
+WHERE ss.student_id = ANY($1::bigint[])
+ORDER BY ss.student_id, subjects.name;
+"""
+
+get_subject_ids_query = """
+SELECT id, name
+FROM subjects
+WHERE id = ANY($1::bigint[]);
+"""
+
+insert_student_subject_query = """
+INSERT INTO student_subjects (student_id, subject_id, batch, start_time, end_time, fee)
+VALUES ($1, $2, $3::batch, $4, $5, $6);
 """

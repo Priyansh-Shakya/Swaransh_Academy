@@ -10,6 +10,8 @@ import 'package:swaransh_academy/features/payments/presentation/payment_hostory.
 import 'package:swaransh_academy/features/students/data/students_notifier.dart';
 import 'package:swaransh_academy/features/students/domain/student.dart';
 import 'package:swaransh_academy/features/students/widgets/student_avatar.dart';
+import 'package:swaransh_academy/features/subjects/domain/subject.dart';
+import 'package:swaransh_academy/features/subjects/widgets/subject_enrollments_field.dart';
 
 import '../../../../../Core/theme/app_colors.dart';
 import '../../../../../Core/theme/app_spacing.dart';
@@ -50,6 +52,7 @@ class _StudentDetailPageState extends ConsumerState<StudentDetailPage> {
 
   // Dropdown values
   final _dropdowns = <String, String?>{};
+  List<SubjectEnrollment> _subjects = const [];
 
   Student? _loaded;
 
@@ -66,19 +69,15 @@ class _StudentDetailPageState extends ConsumerState<StudentDetailPage> {
     c('address', s.address);
     c('scholarNo', s.scholarNo);
     c('dateOfJoining', s.dateOfJoining);
-    c('fees', s.fees?.toStringAsFixed(0));
     c('religion', s.religion);
     c('caste', s.caste);
-    c('subject', s.subject);
-    c('startTime', s.startTime);
-    c('endTime', s.endTime);
+    _subjects = s.subjects;
 
     _dropdowns['gender'] = s.gender;
     _dropdowns['educationQualification'] = s.educationQualification;
     _dropdowns['department'] = s.department;
     _dropdowns['admissionType'] = s.admissionType;
     _dropdowns['learningMode'] = s.learningMode;
-    _dropdowns['batch'] = s.batch;
     _dropdowns['feeType'] = s.feeType;
     _dropdowns['status'] = s.status;
   }
@@ -94,18 +93,14 @@ class _StudentDetailPageState extends ConsumerState<StudentDetailPage> {
       address: _controllers['address']!.text.trim(),
       scholarNo: _controllers['scholarNo']!.text.trim(),
       dateOfJoining: _controllers['dateOfJoining']!.text.trim(),
-      fees: double.tryParse(_controllers['fees']!.text.trim()),
       religion: _controllers['religion']!.text.trim(),
       caste: _controllers['caste']!.text.trim(),
-      subject: _controllers['subject']!.text.trim(),
-      startTime: _controllers['startTime']!.text.trim(),
-      endTime: _controllers['endTime']!.text.trim(),
+      subjects: _subjects,
       gender: _dropdowns['gender'],
       educationQualification: _dropdowns['educationQualification'],
       department: _dropdowns['department'] ?? original.department,
       admissionType: _dropdowns['admissionType'] ?? original.admissionType,
       learningMode: _dropdowns['learningMode'] ?? original.learningMode,
-      batch: _dropdowns['batch'] ?? original.batch,
       feeType: _dropdowns['feeType'],
       imageUrl: imageUrl ?? original.imageUrl,
     );
@@ -116,6 +111,12 @@ class _StudentDetailPageState extends ConsumerState<StudentDetailPage> {
   }
 
   Future<void> _save(Student original) async {
+    if (_subjects.isEmpty || _subjects.any((subject) => !subject.isComplete)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Add a complete subject enrollment.')),
+      );
+      return;
+    }
     debugPrint("SAVE STUDENT CALLED");
     debugPrint(
       "Student userID from Save function of Student detail page:${original.userId}",
@@ -367,16 +368,19 @@ class _StudentDetailPageState extends ConsumerState<StudentDetailPage> {
                     onDropdownChanged: (key, value) =>
                         setState(() => _dropdowns[key] = value),
                   ),
+                  SubjectEnrollmentsField(
+                    value: _subjects,
+                    editable: _editing,
+                    onChanged: (subjects) =>
+                        setState(() => _subjects = subjects),
+                  ),
                   if (student.id != null) ...[
                     const SizedBox(height: AppSpacing.xl),
                     _AdminFeeSection(studentId: student.id!),
                     const SizedBox(height: AppSpacing.xl),
                     const Center(child: StaffLineDivider(width: 56)),
                     const SizedBox(height: AppSpacing.xl),
-                    PaymentHistoryWidget(
-                      studentId: student.id!,
-                      isAdmin: true,
-                    ),
+                    PaymentHistoryWidget(studentId: student.id!, isAdmin: true),
                   ],
                 ],
               );
@@ -398,7 +402,10 @@ class _AdminFeeSection extends ConsumerWidget {
   final int studentId;
 
   Future<int?> _showAmountDialog(
-      BuildContext context, int cycleBalance, int? currentAmount) async {
+    BuildContext context,
+    int cycleBalance,
+    int? currentAmount,
+  ) async {
     final ctrl = TextEditingController(
       text: (currentAmount ?? (cycleBalance > 1 ? cycleBalance - 1 : 1))
           .toString(),
@@ -536,8 +543,10 @@ class _AdminFeeSection extends ConsumerWidget {
                     color: AppColors.gold,
                   ),
                   const SizedBox(width: AppSpacing.sm),
-                  Text('Billing Cycle & Partial Payment',
-                      style: AppTypography.titleLarge),
+                  Text(
+                    'Billing Cycle & Partial Payment',
+                    style: AppTypography.titleLarge,
+                  ),
                 ],
               ),
               const SizedBox(height: AppSpacing.md),
@@ -545,9 +554,12 @@ class _AdminFeeSection extends ConsumerWidget {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text('Current Cycle:', style: AppTypography.caption),
-                  Text(feeStatus.cycleLabel,
-                      style: AppTypography.bodySmall
-                          .copyWith(fontWeight: FontWeight.w700)),
+                  Text(
+                    feeStatus.cycleLabel,
+                    style: AppTypography.bodySmall.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                 ],
               ),
               const SizedBox(height: 4),
@@ -556,9 +568,11 @@ class _AdminFeeSection extends ConsumerWidget {
                 children: [
                   Text('Paid in Cycle:', style: AppTypography.caption),
                   Text(
-                      '\u20B9${feeStatus.cyclePaid} of \u20B9${feeStatus.cycleFee}',
-                      style: AppTypography.bodySmall
-                          .copyWith(fontWeight: FontWeight.w700)),
+                    '\u20B9${feeStatus.cyclePaid} of \u20B9${feeStatus.cycleFee}',
+                    style: AppTypography.bodySmall.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                 ],
               ),
               const SizedBox(height: 4),
@@ -579,14 +593,18 @@ class _AdminFeeSection extends ConsumerWidget {
                 const SizedBox(height: AppSpacing.sm),
                 Row(
                   children: [
-                    const Icon(Icons.info_outline,
-                        size: 14, color: AppColors.gold),
+                    const Icon(
+                      Icons.info_outline,
+                      size: 14,
+                      color: AppColors.gold,
+                    ),
                     const SizedBox(width: 4),
                     Expanded(
                       child: Text(
                         'Some payments are not linked to a cycle.',
-                        style: AppTypography.caption
-                            .copyWith(color: AppColors.gold),
+                        style: AppTypography.caption.copyWith(
+                          color: AppColors.gold,
+                        ),
                       ),
                     ),
                   ],
@@ -597,7 +615,8 @@ class _AdminFeeSection extends ConsumerWidget {
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Allow part payment for this cycle'),
                 subtitle: const Text(
-                    'The student can pay this amount once. It switches off after their payment or when the cycle is fully paid.'),
+                  'The student can pay this amount once. It switches off after their payment or when the cycle is fully paid.',
+                ),
                 value: feeStatus.allowPartialPayment,
                 activeThumbColor: AppColors.gold,
                 onChanged: (val) async {
@@ -605,19 +624,27 @@ class _AdminFeeSection extends ConsumerWidget {
                     if (feeStatus.cycleBalance <= 1) {
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(
-                            content: Text(
-                                'Cycle balance must be greater than \u20B91 to allow a part payment.')),
+                          content: Text(
+                            'Cycle balance must be greater than \u20B91 to allow a part payment.',
+                          ),
+                        ),
                       );
                       return;
                     }
                     final amt = await _showAmountDialog(
-                        context, feeStatus.cycleBalance, feeStatus.partialPaymentAmount);
+                      context,
+                      feeStatus.cycleBalance,
+                      feeStatus.partialPaymentAmount,
+                    );
                     if (amt == null) return;
                     try {
                       await ref
                           .read(razorpayApiServiceProvider)
                           .togglePartialPayment(
-                              studentId: studentId, allow: true, amount: amt);
+                            studentId: studentId,
+                            allow: true,
+                            amount: amt,
+                          );
                       ref.invalidate(feeStatusProvider(studentId));
                     } catch (e) {
                       if (context.mounted) {
@@ -631,7 +658,10 @@ class _AdminFeeSection extends ConsumerWidget {
                       await ref
                           .read(razorpayApiServiceProvider)
                           .togglePartialPayment(
-                              studentId: studentId, allow: false, amount: null);
+                            studentId: studentId,
+                            allow: false,
+                            amount: null,
+                          );
                       ref.invalidate(feeStatusProvider(studentId));
                     } catch (e) {
                       if (context.mounted) {
@@ -643,7 +673,8 @@ class _AdminFeeSection extends ConsumerWidget {
                   }
                 },
               ),
-              if (feeStatus.allowPartialPayment && feeStatus.partialPaymentAmount != null) ...[
+              if (feeStatus.allowPartialPayment &&
+                  feeStatus.partialPaymentAmount != null) ...[
                 Row(
                   children: [
                     Text(
@@ -654,17 +685,27 @@ class _AdminFeeSection extends ConsumerWidget {
                       ),
                     ),
                     IconButton(
-                      icon: const Icon(Icons.edit, size: 16, color: AppColors.gold),
+                      icon: const Icon(
+                        Icons.edit,
+                        size: 16,
+                        color: AppColors.gold,
+                      ),
                       tooltip: 'Change approved amount',
                       onPressed: () async {
                         final amt = await _showAmountDialog(
-                            context, feeStatus.cycleBalance, feeStatus.partialPaymentAmount);
+                          context,
+                          feeStatus.cycleBalance,
+                          feeStatus.partialPaymentAmount,
+                        );
                         if (amt == null) return;
                         try {
                           await ref
                               .read(razorpayApiServiceProvider)
                               .togglePartialPayment(
-                                  studentId: studentId, allow: true, amount: amt);
+                                studentId: studentId,
+                                allow: true,
+                                amount: amt,
+                              );
                           ref.invalidate(feeStatusProvider(studentId));
                         } catch (e) {
                           if (context.mounted) {
@@ -685,7 +726,6 @@ class _AdminFeeSection extends ConsumerWidget {
     );
   }
 }
-
 
 class _StatusBadge extends StatefulWidget {
   const _StatusBadge({

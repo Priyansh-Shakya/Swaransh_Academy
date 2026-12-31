@@ -3,7 +3,9 @@ import uuid
 from datetime import date
 
 _STUDENT_COLS = """
-    id, name, contact, email, fees, fee_type::text as fee_type,
+    id, name, contact, email,
+    (select coalesce(sum(ss.fee), 0) from student_subjects ss where ss.student_id = students.id) as fees,
+    fee_type::text as fee_type,
     fee_paid_till, date_of_joining, allow_partial_payment, partial_payment_amount
 """
 

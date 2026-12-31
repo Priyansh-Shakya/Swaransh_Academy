@@ -76,24 +76,24 @@ class AdmissionPage extends ConsumerWidget {
                 SizedBox(height: isWide ? AppSpacing.lg : AppSpacing.md),
                 Text(
                   'Join Swaransh Academy',
-                  style: (isWide
-                          ? AppTypography.displayMedium
-                          : AppTypography.headlineLarge)
-                      .copyWith(
-                    color: Colors.white,
-                    fontSize: isWide ? 32 : null,
-                    fontWeight: FontWeight.w800,
-                  ),
+                  style:
+                      (isWide
+                              ? AppTypography.displayMedium
+                              : AppTypography.headlineLarge)
+                          .copyWith(
+                            color: Colors.white,
+                            fontSize: isWide ? 32 : null,
+                            fontWeight: FontWeight.w800,
+                          ),
                 ),
                 const SizedBox(height: 6),
                 Text(
                   'Begin your journey in music, dance, acting, or production.',
-                  style: (isWide
-                          ? AppTypography.bodyLarge
-                          : AppTypography.bodyMedium)
-                      .copyWith(
-                    color: Colors.white70,
-                  ),
+                  style:
+                      (isWide
+                              ? AppTypography.bodyLarge
+                              : AppTypography.bodyMedium)
+                          .copyWith(color: Colors.white70),
                 ),
                 SizedBox(height: isWide ? 32.0 : AppSpacing.xl),
                 SizedBox(
@@ -217,67 +217,65 @@ class AdmissionPage extends ConsumerWidget {
             ),
           ],
 
-            // ---- My Applications (signed-in users only) ----
-            if (isSignedIn && myFormsAsync != null) ...[
-              const SizedBox(height: AppSpacing.xl),
-              const Center(child: StaffLineDivider(width: 56)),
-              const SizedBox(height: AppSpacing.xl),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text('My Applications', style: AppTypography.headlineMedium),
-                  IconButton(
-                    icon: const Icon(Icons.refresh, size: 20),
-                    onPressed: () =>
-                        ref.read(myAdmissionFormsProvider.notifier).refresh(),
-                  ),
-                ],
+          // ---- My Applications (signed-in users only) ----
+          if (isSignedIn && myFormsAsync != null) ...[
+            const SizedBox(height: AppSpacing.xl),
+            const Center(child: StaffLineDivider(width: 56)),
+            const SizedBox(height: AppSpacing.xl),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text('My Applications', style: AppTypography.headlineMedium),
+                IconButton(
+                  icon: const Icon(Icons.refresh, size: 20),
+                  onPressed: () =>
+                      ref.read(myAdmissionFormsProvider.notifier).refresh(),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.md),
+            myFormsAsync.when(
+              loading: () => const Center(
+                child: CircularProgressIndicator(color: AppColors.gold),
               ),
-              const SizedBox(height: AppSpacing.md),
-              myFormsAsync.when(
-                loading: () => const Center(
-                  child: CircularProgressIndicator(color: AppColors.gold),
-                ),
-                error: (e, _) => Text(
-                  'Could not load applications: $e',
-                  style: AppTypography.bodySmall,
-                ),
-                data: (forms) {
-                  if (forms.isEmpty) {
-                    return Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(AppSpacing.lg),
-                      decoration: BoxDecoration(
-                        color: AppColors.ivoryDeep,
-                        borderRadius: BorderRadius.circular(AppRadius.md),
-                      ),
-                      child: Text(
-                        'You haven\'t submitted any applications yet.',
-                        style: AppTypography.bodySmall,
-                        textAlign: TextAlign.center,
-                      ),
-                    );
-                  }
-                  return Column(
-                    children: forms
-                        .map(
-                          (f) => Padding(
-                            padding: const EdgeInsets.only(
-                              bottom: AppSpacing.sm,
-                            ),
-                            child: _MyApplicationCard(form: f),
-                          ),
-                        )
-                        .toList(),
+              error: (e, _) => Text(
+                'Could not load applications: $e',
+                style: AppTypography.bodySmall,
+              ),
+              data: (forms) {
+                if (forms.isEmpty) {
+                  return Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(AppSpacing.lg),
+                    decoration: BoxDecoration(
+                      color: AppColors.ivoryDeep,
+                      borderRadius: BorderRadius.circular(AppRadius.md),
+                    ),
+                    child: Text(
+                      'You haven\'t submitted any applications yet.',
+                      style: AppTypography.bodySmall,
+                      textAlign: TextAlign.center,
+                    ),
                   );
-                },
-              ),
-            ],
-
-            const SizedBox(height: AppSpacing.xxl),
+                }
+                return Column(
+                  children: forms
+                      .map(
+                        (f) => Padding(
+                          padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                          child: _MyApplicationCard(form: f),
+                        ),
+                      )
+                      .toList(),
+                );
+              },
+            ),
           ],
-        ),
-      );
+
+          const SizedBox(height: AppSpacing.xxl),
+        ],
+      ),
+    );
 
     if (isWide) {
       bodyContent = Center(
@@ -340,7 +338,7 @@ class _MyApplicationCard extends StatelessWidget {
                       form.department.replaceAll('_', ' '),
                       style: AppTypography.titleLarge,
                     ),
-                    Text(form.subject, style: AppTypography.bodySmall),
+                    Text(form.subjectNames, style: AppTypography.bodySmall),
                   ],
                 ),
               ),
@@ -432,20 +430,19 @@ class _Step extends StatelessWidget {
             decoration: BoxDecoration(
               color: AppColors.gold.withValues(alpha: 0.15),
               shape: BoxShape.circle,
-              border: Border.all(
-                color: AppColors.gold.withValues(alpha: 0.3),
-              ),
+              border: Border.all(color: AppColors.gold.withValues(alpha: 0.3)),
             ),
             child: Center(
               child: Text(
                 '$number',
-                style: (isWide
-                        ? AppTypography.titleLarge
-                        : AppTypography.bodyMedium)
-                    .copyWith(
-                  color: AppColors.gold,
-                  fontWeight: FontWeight.w800,
-                ),
+                style:
+                    (isWide
+                            ? AppTypography.titleLarge
+                            : AppTypography.bodyMedium)
+                        .copyWith(
+                          color: AppColors.gold,
+                          fontWeight: FontWeight.w800,
+                        ),
               ),
             ),
           ),
@@ -456,19 +453,19 @@ class _Step extends StatelessWidget {
               children: [
                 Text(
                   title,
-                  style: (isWide
-                          ? AppTypography.titleLarge
-                          : AppTypography.bodyMedium)
-                      .copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
+                  style:
+                      (isWide
+                              ? AppTypography.titleLarge
+                              : AppTypography.bodyMedium)
+                          .copyWith(fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   subtitle,
                   style: isWide
-                      ? AppTypography.bodyMedium
-                          .copyWith(color: AppColors.textSecondary)
+                      ? AppTypography.bodyMedium.copyWith(
+                          color: AppColors.textSecondary,
+                        )
                       : AppTypography.bodySmall,
                 ),
               ],

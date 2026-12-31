@@ -11,10 +11,17 @@ from app.features.student import service
 from app.features.student.model import (
     StudentCreate,
     StudentFullRead,
+    SubjectRead,
     StudentUpdate,
 )
 
 router = APIRouter(tags=['Students'])
+
+
+@router.get('/subjects', response_model=list[SubjectRead], tags=['Students'])
+async def get_subjects(db=Depends(get_db)) -> list[SubjectRead]:
+    """Get active subjects for enrollment forms."""
+    return await service.get_subjects(db)
 
 
 @router.post('/student', response_model=StudentFullRead, tags=['Students'])

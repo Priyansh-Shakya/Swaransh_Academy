@@ -15,13 +15,14 @@ import '../../../Core/auth/user_role.dart';
 import '../../../Core/theme/app_colors.dart';
 import '../../../Core/theme/app_spacing.dart';
 import '../../../Core/theme/app_typography.dart';
+import '../../navigation/presentation/nav_destinations.dart';
 import 'widgets/google_logo.dart';
 
 class AuthScreen extends ConsumerStatefulWidget {
   const AuthScreen({super.key, this.onSuccess});
 
   /// Called after auth + role verification completes successfully.
-  /// Defaults to context.go('/feed') if null.
+  /// Defaults to the role's landing destination if null.
   final VoidCallback? onSuccess;
 
   @override
@@ -127,8 +128,12 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
       _onSuccess();
     } catch (e) {
       debugPrint("ERROR: $e");
-      if (mounted) _showError(e.toString());
+      final authError = ref.read(authProvider).error;
+      if (mounted) {
+        _showError(authError is String ? authError : e.toString());
+      }
     } finally {
+      authNotifier.handlingSignUp = false;
       authNotifier.authFlowInProgress = false;
       if (mounted) setState(() => _busy = false);
     }
@@ -288,7 +293,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
     if (widget.onSuccess != null) {
       widget.onSuccess!();
     } else {
-      context.go('/feed');
+      context.go(defaultDestinationForRole(ref.read(currentRoleProvider)));
     }
   }
 
@@ -537,7 +542,9 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
           child: TextButton(
             onPressed: () {
               ref.read(selectedRoleProvider.notifier).state = null;
-              context.canPop() ? context.pop() : context.go('/feed');
+              context.canPop()
+                  ? context.pop()
+                  : context.go(defaultDestinationForRole(UserRole.guest));
             },
             child: Text(
               'Continue as Guest',

@@ -85,8 +85,7 @@ class _AdminAdmissionPageState extends ConsumerState<AdminAdmissionPage> {
               loading: () => const Center(
                 child: CircularProgressIndicator(color: AppColors.gold),
               ),
-              error: (e, _) =>
-                  Center(child: Text('Could not load forms: $e')),
+              error: (e, _) => Center(child: Text('Could not load forms: $e')),
               data: (forms) {
                 // Ensure case-insensitive or string value matching
                 final filtered = forms
@@ -99,8 +98,7 @@ class _AdminAdmissionPageState extends ConsumerState<AdminAdmissionPage> {
                   final label = AppOptions.admissionStatus
                       .firstWhere(
                         (o) => o.value == _filter,
-                        orElse: () =>
-                            AppOption(value: _filter, label: _filter),
+                        orElse: () => AppOption(value: _filter, label: _filter),
                       )
                       .label;
 
@@ -300,7 +298,7 @@ class _AdmissionFormCard extends ConsumerWidget {
                       children: [
                         Text(form.name, style: AppTypography.titleLarge),
                         Text(
-                          '${form.department.replaceAll('_', ' ')} · ${form.subject}',
+                          '${form.department.replaceAll('_', ' ')} · ${form.subjectNames}',
                           style: AppTypography.bodySmall,
                         ),
                       ],
@@ -315,10 +313,10 @@ class _AdmissionFormCard extends ConsumerWidget {
                 children: [
                   _InfoChip(Icons.phone_outlined, form.contact),
                   _InfoChip(Icons.email_outlined, form.email),
-                  if (form.fees != null)
+                  if (form.subjects.isNotEmpty)
                     _InfoChip(
                       Icons.currency_rupee,
-                      '${form.fees!.toStringAsFixed(0)} / ${form.feeType?.replaceAll('_', ' ') ?? ''}',
+                      '${form.fees.toStringAsFixed(0)} / ${form.feeType?.replaceAll('_', ' ') ?? ''}',
                     ),
                 ],
               ),

@@ -5,6 +5,8 @@ import 'package:swaransh_academy/Core/dio_client/dio_client_provider.dart';
 import 'package:swaransh_academy/Core/widgets/image_picker_field.dart';
 import 'package:swaransh_academy/features/students/data/students_notifier.dart';
 import 'package:swaransh_academy/features/students/domain/student.dart';
+import 'package:swaransh_academy/features/subjects/domain/subject.dart';
+import 'package:swaransh_academy/features/subjects/widgets/subject_enrollments_field.dart';
 
 import '../../../../../Core/theme/app_spacing.dart';
 import '../../../../../Core/widgets/student_fields_form.dart';
@@ -20,13 +22,8 @@ const _requiredFields = {
   'email',
   'address',
   'department',
-  'subject',
   'admissionType',
   'learningMode',
-  'batch',
-  'startTime',
-  'endTime',
-  'fees',
   'feeType',
 };
 
@@ -50,23 +47,19 @@ class _StudentCreatePageState extends ConsumerState<StudentCreatePage> {
     'address': TextEditingController(),
     'scholarNo': TextEditingController(),
     'dateOfJoining': TextEditingController(),
-    'fees': TextEditingController(),
     'religion': TextEditingController(),
     'caste': TextEditingController(),
-    'subject': TextEditingController(),
-    'startTime': TextEditingController(),
-    'endTime': TextEditingController(),
   };
 
   final _dropdowns = <String, String?>{
-  'gender': null,
-  'education_qualification': null,
-  'department': 'music',
-  'admission_type': 'regular',
-  'learning_mode': 'offline',
-  'batch': 'morning',
-  'fee_type': 'monthly',
-};
+    'gender': null,
+    'educationQualification': null,
+    'department': 'music',
+    'admissionType': 'regular',
+    'learningMode': 'offline',
+    'feeType': 'monthly',
+  };
+  List<SubjectEnrollment> _subjects = const [];
 
   //* Image field — created once, here, not in build().
   late final ImagePickerController _photoController;
@@ -86,6 +79,12 @@ class _StudentCreatePageState extends ConsumerState<StudentCreatePage> {
 
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
+    if (_subjects.isEmpty || _subjects.any((subject) => !subject.isComplete)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Add a complete subject enrollment.')),
+      );
+      return;
+    }
     setState(() => _saving = true);
 
     final userId = ref.read(supabaseProvider).auth.currentSession?.user.id;
@@ -113,10 +112,7 @@ class _StudentCreatePageState extends ConsumerState<StudentCreatePage> {
       admissionType: _dropdowns['admissionType'] ?? 'Regular',
       learningMode: _dropdowns['learningMode'] ?? 'Offline',
       department: _dropdowns['department'] ?? 'Music',
-      batch: _dropdowns['batch'] ?? 'Morning',
-      startTime: _controllers['startTime']!.text.trim(),
-      endTime: _controllers['endTime']!.text.trim(),
-      subject: _controllers['subject']!.text.trim(),
+      subjects: _subjects,
       status: 'active',
       fatherName: _controllers['fatherName']!.text.trim(),
       dob: _controllers['dob']!.text.trim(),
@@ -126,7 +122,6 @@ class _StudentCreatePageState extends ConsumerState<StudentCreatePage> {
       email: _controllers['email']!.text.trim(),
       address: _controllers['address']!.text.trim(),
       dateOfJoining: _controllers['dateOfJoining']!.text.trim(),
-      fees: double.tryParse(_controllers['fees']!.text.trim())!,
       feeType: _dropdowns['feeType']!,
       religion: _controllers['religion']!.text.trim(),
       caste: _controllers['caste']!.text.trim(),
@@ -176,6 +171,10 @@ class _StudentCreatePageState extends ConsumerState<StudentCreatePage> {
                 requiredFields: _requiredFields,
                 onDropdownChanged: (key, value) =>
                     setState(() => _dropdowns[key] = value),
+              ),
+              SubjectEnrollmentsField(
+                value: _subjects,
+                onChanged: (subjects) => setState(() => _subjects = subjects),
               ),
               const SizedBox(height: AppSpacing.xl),
               SizedBox(

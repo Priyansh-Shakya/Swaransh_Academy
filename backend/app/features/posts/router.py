@@ -28,7 +28,8 @@ async def get_posts(
     db=Depends(get_db),
 ) -> list[model.PostRead]:
     viewer_id = UUID(str(user['id'])) if user else None
-    return await service.get_posts(db, viewer_id, limit, offset)
+    viewer_role = await check_role(user, db)
+    return await service.get_posts(db, viewer_id, viewer_role, limit, offset)
 
 
 @router.post('/posts', response_model=model.PostRead)

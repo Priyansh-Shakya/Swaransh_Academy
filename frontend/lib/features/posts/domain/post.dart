@@ -13,6 +13,8 @@ class Post {
     this.title,
     this.content,
     this.attachment,
+    this.subjectId,
+    this.batch,
   });
 
   final String id;
@@ -22,6 +24,8 @@ class Post {
   final String? title;
   final String? content;
   final String? attachment;
+  final int? subjectId;
+  final String? batch;
   final DateTime createdAt;
   final DateTime updatedAt;
   final int likeCount;
@@ -37,6 +41,8 @@ class Post {
     title: title,
     content: content,
     attachment: attachment,
+    subjectId: subjectId,
+    batch: batch,
     createdAt: createdAt,
     updatedAt: updatedAt,
     likeCount: likeCount ?? this.likeCount,
@@ -51,6 +57,8 @@ class Post {
     title: json['title'] as String?,
     content: json['content'] as String?,
     attachment: json['attachment'] as String?,
+    subjectId: json['subject_id'] as int?,
+    batch: json['batch'] as String?,
     createdAt: DateTime.parse(json['created_at'] as String),
     updatedAt: DateTime.parse(json['updated_at'] as String),
     likeCount: (json['like_count'] as num).toInt(),
@@ -64,18 +72,24 @@ class PostDraft {
     this.title,
     this.content,
     this.attachment,
+    this.subjectId,
+    this.batch,
   });
 
   final PostType postType;
   final String? title;
   final String? content;
   final String? attachment;
+  final int? subjectId;
+  final String? batch;
 
   Map<String, dynamic> toJson() => {
     'post_type': postType.name,
     'title': title,
     'content': content,
     'attachment': attachment,
+    'subject_id': subjectId,
+    'batch': batch,
   };
 }
 

@@ -8,12 +8,15 @@ import 'package:swaransh_academy/Core/local_storage/web_session_storage.dart';
 import '../domain/admission_form_record.dart';
 import '../domain/admission_form_state.dart';
 import 'admission_api_service.dart';
+import '../../subjects/domain/subject.dart';
 
 /// Holds in-progress form state across all three funnel screens.
 class AdmissionFormNotifier extends Notifier<AdmissionFormState> {
   @override
   AdmissionFormState build() {
-    final savedJsonStr = WebSessionStorage.getItem('pending_admission_form_json');
+    final savedJsonStr = WebSessionStorage.getItem(
+      'pending_admission_form_json',
+    );
     if (savedJsonStr != null && savedJsonStr.isNotEmpty) {
       try {
         final Map<String, dynamic> map = jsonDecode(savedJsonStr);
@@ -46,10 +49,9 @@ class AdmissionFormNotifier extends Notifier<AdmissionFormState> {
   void prefill(String department, String subject, double? fees) {
     state = state.copyWith(
       department: department,
-      subject: subject,
+      subjects: [SubjectEnrollment(subjectName: subject, fee: fees ?? 0)],
       prefillDepartment: department,
       prefillSubject: subject,
-      fees: fees,
     );
     _saveDraft();
   }

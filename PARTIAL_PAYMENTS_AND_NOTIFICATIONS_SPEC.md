@@ -43,7 +43,7 @@
 1. The **amount is never trusted from the app**. The backend derives or validates it from its own DB data.
 2. `HMAC` signature checks on `/payments/verify` and `/webhooks/razorpay` stay. The webhook must read the **raw body**.
 3. Settlement is **idempotent** and race-safe: verify and webhook may arrive in any order, twice, or concurrently, and credit exactly once (order row lock `FOR UPDATE`, status flip).
-4. Money handling is integer only. `students.fees` (double) converts via the existing whole-rupee check (`billing.fee_to_rupees`), which rejects paise instead of rounding.
+4. Money handling is integer only. The sum of `student_subjects.fee` converts via the existing whole-rupee check (`billing.fee_to_rupees`), which rejects paise instead of rounding.
 5. Notifications and (future) emails run **after the DB transaction commits** and may **never** make a payment or webhook fail. Wrap in try/except, log, and move on.
 6. The webhook returns 200 for unknown orders and amount mismatches (logged), and non-200 only for genuine server errors, so Razorpay retries only when useful.
 7. Online payments only ever credit money that Razorpay reports as `captured`.
@@ -56,7 +56,7 @@
 Every fee payment belongs to a **billing cycle**.
 
 - **Current cycle** of a student: `start = fee_paid_till + 1 day` (or `date_of_joining` if null), `end` = `billing.coverage(..., cycles=1)[1]`.
-- **Cycle fee** = `billing.fee_to_rupees(students.fees)` (whole rupees).
+- **Cycle fee** = `billing.fee_to_rupees(SUM(student_subjects.fee))` (whole rupees).
 - **Cycle paid** = sum of `payment.amount` for that student where `cycle_start` = the cycle's start, `isactive` is true, `status = 'active'`.
 - **Balance** = `cycle_fee - cycle_paid`.
 - `fee_paid_till` moves to `cycle_end` **only when cycle paid ≥ cycle fee**. Part payments never move it.

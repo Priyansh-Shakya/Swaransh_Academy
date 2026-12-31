@@ -1,9 +1,34 @@
 from datetime import date, time
+from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
 from app.core import enums
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field, model_validator
+
+
+class SubjectRead(BaseModel):
+    id: int
+    name: str
+    is_active: bool
+
+
+class StudentSubjectWrite(BaseModel):
+    subject_id: int = Field(gt=0)
+    batch: enums.Batch
+    start_time: time
+    end_time: time
+    fee: Decimal = Field(ge=0, max_digits=10, decimal_places=2)
+
+    @model_validator(mode="after")
+    def validate_time_range(self) -> "StudentSubjectWrite":
+        if self.end_time <= self.start_time:
+            raise ValueError("end_time must be after start_time")
+        return self
+
+
+class StudentSubjectRead(StudentSubjectWrite):
+    subject_name: str
 
 
 class StudentBasic(BaseModel):
@@ -11,10 +36,7 @@ class StudentBasic(BaseModel):
     admission_type: enums.AdmissionType | None = None
     learning_mode: enums.LearningMode | None = None
     department: enums.Department | None = None
-    batch: enums.Batch | None = None
-    start_time: time | None = None
-    end_time: time | None = None
-    subject: str | None = None
+    subjects: list[StudentSubjectRead] = Field(default_factory=list)
     courses: list[str] | None = None
 
 class StudentBasicRead(StudentBasic):
@@ -56,12 +78,17 @@ class StudentFull(StudentBasic):
     date_of_joining: date | None = Field(
         None, description='Null until first (admission) payment succeeds.'
     )
-    fees: float | None = None
     fee_type: enums.FeeType | None = None
     fee_paid_till: date | None = Field(
         None,
         description='Denormalized summary, advanced on each recorded (active) payment.',
     )
+    # Kept in the response while older installed clients still consume these columns.
+    subject: str | None = None
+    batch: enums.Batch | None = None
+    start_time: time | None = None
+    end_time: time | None = None
+    fees: float | None = None
 
 class StudentFullRead(StudentFull):
     id: int
@@ -75,16 +102,13 @@ class StudentCreate(StudentFull):
     contact: Any
     email: Any
     address: Any
-    subject: str
     department: enums.Department
     learning_mode: enums.LearningMode
-    batch: enums.Batch
-    fees: float
-    start_time: time
-    end_time: time
+    subjects: list[StudentSubjectWrite] = Field(default_factory=list)
+    fee_type: enums.FeeType
     gender: Any
     education_qualification: Any
 
 
 class StudentUpdate(StudentFull):
-    pass
+    subjects: list[StudentSubjectWrite] | None = None

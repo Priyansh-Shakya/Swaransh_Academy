@@ -51,7 +51,9 @@ async def apply_payment(
 
     student = await db.fetchrow(
         """
-        select id, name, fees, fee_type::text as fee_type, fee_paid_till,
+        select id, name,
+               (select coalesce(sum(ss.fee), 0) from student_subjects ss where ss.student_id = students.id) as fees,
+               fee_type::text as fee_type, fee_paid_till,
                date_of_joining, status::text as status
         from students
         where id = $1

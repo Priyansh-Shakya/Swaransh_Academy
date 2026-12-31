@@ -224,6 +224,21 @@ paths:
               schema:
                 $ref: '#/components/schemas/StudentFull'
 
+  /subjects:
+    get:
+      tags: [Students]
+      summary: Get active subjects
+      description: Public lookup used to populate admission and student enrollment forms.
+      responses:
+        '200':
+          description: Active subject catalog
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Subject'
+
   /studentList:
     get:
       tags: [Students]
@@ -762,7 +777,7 @@ components:
         maps_to_subject:
           type: string
           description: |
-            Exact value to pre-fill into AdmissionFormCreate.subject when a
+            Name used to select a matching item from GET /subjects when a
             student taps "Apply Now" from this course's detail screen.
             Deliberately separate from course_name since admin may want a
             catchy display title ("Beginner Guitar Workshop") that differs
@@ -819,16 +834,10 @@ components:
           $ref: '#/components/schemas/LearningMode'
         department:
           $ref: '#/components/schemas/Department'
-        batch:
-          $ref: '#/components/schemas/Batch'
-        start_time:
-          type: string
-          format: time
-        end_time:
-          type: string
-          format: time
-        subject:
-          type: string
+        subjects:
+          type: array
+          items:
+            $ref: '#/components/schemas/StudentSubject'
         courses:
           type: array
           items:
@@ -886,15 +895,32 @@ components:
               type: [string, "null"]
               format: date
               description: Null until first (admission) payment succeeds.
-            fees:
-              type: number
             fee_type:
               $ref: '#/components/schemas/FeeType'
             fee_paid_till:
               type: [string, "null"]
               format: date
               description: Denormalized summary, advanced on each recorded (active) payment.
-
+            subject:
+              type: [string, "null"]
+              description: Deprecated single-subject compatibility field.
+            batch:
+              allOf:
+                - $ref: '#/components/schemas/Batch'
+              nullable: true
+              deprecated: true
+            start_time:
+              type: [string, "null"]
+              format: time
+              deprecated: true
+            end_time:
+              type: [string, "null"]
+              format: time
+              deprecated: true
+            fees:
+              type: [number, "null"]
+              description: Deprecated aggregate compatibility field.
+              deprecated: true
     StudentCreate:
       description: |
         Used for admin manual student creation - the primary path for
@@ -909,16 +935,18 @@ components:
         - contact
         - email
         - address
-        - subject
+        - subjects
         - department
         - learning_mode
-        - batch
-        - fees
-        - start_time
-        - end_time
+        - fee_type
         - gender
         - education_qualification
       properties:
+        subjects:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/StudentSubjectWrite'
         id:
           readOnly: true
         status:
@@ -933,7 +961,7 @@ components:
         PUT body. Admin may send any field, including email (this is how a
         wrong/missing email gets corrected so a student can log in). If
         caller is the student themself, backend rejects changes to
-        fees/status/scholar_no/date_of_joining/fee_paid_till/email
+        subject enrollments, fees/status/scholar_no/date_of_joining/fee_paid_till/email
         regardless of what's sent.
       allOf:
         - $ref: '#/components/schemas/StudentFull'
@@ -959,8 +987,8 @@ components:
             - contact
             - email
             - address
-            - fees
             - fee_type
+            - subjects
             - education_qualification
           # -------------------------------
           properties:
@@ -989,10 +1017,13 @@ components:
               type: string
             caste:
               type: string
-            fees:
-              type: number
             fee_type:
               $ref: '#/components/schemas/FeeType'
+            subjects:
+              type: array
+              minItems: 1
+              items:
+                $ref: '#/components/schemas/StudentSubjectWrite'
 
 
     AdmissionForm:
@@ -1009,6 +1040,66 @@ components:
               description: Null if submitted anonymously.
             status:
               $ref: '#/components/schemas/AdmissionStatus'
+            subjects:
+              type: array
+              items:
+                $ref: '#/components/schemas/StudentSubject'
+            subject:
+              type: [string, "null"]
+              deprecated: true
+            batch:
+              allOf:
+                - $ref: '#/components/schemas/Batch'
+              nullable: true
+              deprecated: true
+            start_time:
+              type: [string, "null"]
+              format: time
+              deprecated: true
+            end_time:
+              type: [string, "null"]
+              format: time
+              deprecated: true
+            fees:
+              type: [number, "null"]
+              deprecated: true
+
+    Subject:
+      type: object
+      required: [id, name, is_active]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        is_active:
+          type: boolean
+
+    StudentSubjectWrite:
+      type: object
+      required: [subject_id, batch, start_time, end_time, fee]
+      properties:
+        subject_id:
+          type: integer
+        batch:
+          $ref: '#/components/schemas/Batch'
+        start_time:
+          type: string
+          format: time
+        end_time:
+          type: string
+          format: time
+        fee:
+          type: number
+          minimum: 0
+
+    StudentSubject:
+      allOf:
+        - $ref: '#/components/schemas/StudentSubjectWrite'
+        - type: object
+          properties:
+            subject_name:
+              type: string
 
     # ---------- Payments ----------
 

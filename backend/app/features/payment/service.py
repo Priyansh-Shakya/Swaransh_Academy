@@ -29,7 +29,9 @@ async def create_payment(
     async with db.transaction():
         student = await db.fetchrow(
             """
-            select id, fees, fee_type::text as fee_type, fee_paid_till, date_of_joining
+            select id,
+                   (select coalesce(sum(ss.fee), 0) from student_subjects ss where ss.student_id = students.id) as fees,
+                   fee_type::text as fee_type, fee_paid_till, date_of_joining
             from students where id = $1 for update
             """,
             student_id,

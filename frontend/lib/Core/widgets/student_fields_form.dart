@@ -6,6 +6,7 @@ import 'package:swaransh_academy/Core/widgets/image_picker_field.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
+import 'time_picker_field.dart';
 
 /// Shared across Student Detail (admin), Student's own Profile, and (later)
 /// the Admission Form - all three render largely the same field set, just
@@ -171,7 +172,8 @@ class StudentFieldsForm extends StatelessWidget {
             ),
           ),
 
-        if ((hasContact || imagePickerController != null) && (hasCourse || hasAdmin))
+        if ((hasContact || imagePickerController != null) &&
+            (hasCourse || hasAdmin))
           const SizedBox(width: AppSpacing.lg),
 
         // Column 3: Course & Fees Cards
@@ -189,7 +191,6 @@ class StudentFieldsForm extends StatelessWidget {
                         'Department',
                         AppOptions.department,
                       ),
-                      _text(context, 'subject', 'Subject'),
                       dropdown(
                         context,
                         'admissionType',
@@ -202,28 +203,6 @@ class StudentFieldsForm extends StatelessWidget {
                         'Learning Mode',
                         AppOptions.learningMode,
                       ),
-                      dropdown(context, 'batch', 'Batch', AppOptions.batch),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: _pickerField(
-                              context,
-                              'startTime',
-                              'Start Time',
-                              isDate: false,
-                            ),
-                          ),
-                          const SizedBox(width: AppSpacing.sm),
-                          Expanded(
-                            child: _pickerField(
-                              context,
-                              'endTime',
-                              'End Time',
-                              isDate: false,
-                            ),
-                          ),
-                        ],
-                      ),
                     ],
                   ),
                   const SizedBox(height: AppSpacing.lg),
@@ -232,12 +211,6 @@ class StudentFieldsForm extends StatelessWidget {
                   _buildCardContainer(
                     title: 'Fees & Payment',
                     children: [
-                      _text(
-                        context,
-                        'fees',
-                        'Fees (\u20B9)',
-                        keyboardType: TextInputType.number,
-                      ),
                       dropdown(
                         context,
                         'feeType',
@@ -359,7 +332,6 @@ class StudentFieldsForm extends StatelessWidget {
         if (visibleSections.contains(StudentFieldSection.course)) ...[
           const _SectionHeader('Course & Enrollment'),
           dropdown(context, 'department', 'Department', AppOptions.department),
-          _text(context, 'subject', 'Subject'),
           dropdown(
             context,
             'admissionType',
@@ -371,28 +343,6 @@ class StudentFieldsForm extends StatelessWidget {
             'learningMode',
             'Learning Mode',
             AppOptions.learningMode,
-          ),
-          dropdown(context, 'batch', 'Batch', AppOptions.batch),
-          Row(
-            children: [
-              Expanded(
-                child: _pickerField(
-                  context,
-                  'startTime',
-                  'Start Time',
-                  isDate: false,
-                ),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: _pickerField(
-                  context,
-                  'endTime',
-                  'End Time',
-                  isDate: false,
-                ),
-              ),
-            ],
           ),
           const SizedBox(height: AppSpacing.md),
         ],
@@ -413,12 +363,6 @@ class StudentFieldsForm extends StatelessWidget {
             'dateOfJoining',
             'Date of Joining',
             isDate: true,
-          ),
-          _text(
-            context,
-            'fees',
-            'Fees (\u20B9)',
-            keyboardType: TextInputType.number,
           ),
           dropdown(context, 'feeType', 'Fee Type', AppOptions.feeType),
           _text(context, 'religion', 'Religion (optional)'),
@@ -490,6 +434,20 @@ class StudentFieldsForm extends StatelessWidget {
       );
     }
 
+    if (!isDate) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: AppSpacing.md),
+        child: ValueListenableBuilder<TextEditingValue>(
+          valueListenable: controller,
+          builder: (context, value, _) => TimePickerField(
+            label: _labelWithMarker(key, label),
+            value: value.text,
+            onChanged: (time) => controller.text = time,
+          ),
+        ),
+      );
+    }
+
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.md),
       child: ValueListenableBuilder<TextEditingValue>(
@@ -498,65 +456,37 @@ class StudentFieldsForm extends StatelessWidget {
           return GestureDetector(
             onTap: () async {
               _dismissKeyboard();
-              if (isDate) {
-                DateTime initial = DateTime.now();
-                if (value.text.isNotEmpty) {
-                  try {
-                    initial = DateTime.parse(value.text);
-                  } catch (_) {}
-                }
-                final picked = await showDatePicker(
-                  context: context,
-                  initialDate: initial,
-                  firstDate: DateTime(1950),
-                  lastDate: DateTime(2100),
-                );
-                if (picked != null) {
-                  controller.text =
-                      '${picked.year.toString().padLeft(4, '0')}-'
-                      '${picked.month.toString().padLeft(2, '0')}-'
-                      '${picked.day.toString().padLeft(2, '0')}';
-                }
-              } else {
-                TimeOfDay initial = TimeOfDay.now();
-                if (value.text.isNotEmpty) {
-                  try {
-                    final parts = value.text.split(':');
-                    initial = TimeOfDay(
-                      hour: int.parse(parts[0]),
-                      minute: int.parse(parts[1]),
-                    );
-                  } catch (_) {}
-                }
-                final picked = await showTimePicker(
-                  context: context,
-                  initialTime: initial,
-                );
-                if (picked != null) {
-                  controller.text =
-                      '${picked.hour.toString().padLeft(2, '0')}:'
-                      '${picked.minute.toString().padLeft(2, '0')}:00';
-                }
+              DateTime initial = DateTime.now();
+              if (value.text.isNotEmpty) {
+                try {
+                  initial = DateTime.parse(value.text);
+                } catch (_) {}
+              }
+              final picked = await showDatePicker(
+                context: context,
+                initialDate: initial,
+                firstDate: DateTime(1950),
+                lastDate: DateTime(2100),
+              );
+              if (picked != null) {
+                controller.text =
+                    '${picked.year.toString().padLeft(4, '0')}-'
+                    '${picked.month.toString().padLeft(2, '0')}-'
+                    '${picked.day.toString().padLeft(2, '0')}';
               }
             },
             child: InputDecorator(
               decoration: InputDecoration(
                 labelText: _labelWithMarker(key, label),
                 suffixIcon: Icon(
-                  isDate
-                      ? Icons.calendar_today_outlined
-                      : Icons.access_time_outlined,
+                  Icons.calendar_today_outlined,
                   size: 18,
                   color: AppColors.textSecondary,
                 ),
                 border: const OutlineInputBorder(),
               ),
               child: Text(
-                value.text.isEmpty
-                    ? (isDate ? 'Select date' : 'Select time')
-                    : isDate
-                    ? value.text
-                    : formatTime12Hour(value.text),
+                value.text.isEmpty ? 'Select date' : value.text,
                 style: AppTypography.bodyMedium.copyWith(
                   color: value.text.isEmpty
                       ? AppColors.textSecondary

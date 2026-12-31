@@ -14,31 +14,35 @@ import '../../../Core/theme/app_colors.dart';
 import '../../../Core/theme/app_spacing.dart';
 import '../../../Core/theme/app_typography.dart';
 import '../../../Core/theme/staff_line_divider.dart';
+import '../../navigation/presentation/nav_destinations.dart';
 
 class RoleSelectPage extends ConsumerWidget {
-  const RoleSelectPage({super.key});
+  const RoleSelectPage({super.key, this.allowRoleChange = false});
+
+  final bool allowRoleChange;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final authState = ref.watch(authProvider);
 
     // Show loading spinner while AuthNotifier is resolving initial session
-    if (authState.isLoading) {
+    if (authState.isLoading && !allowRoleChange) {
       return const Scaffold(
         backgroundColor: AppColors.ivory,
-        body: Center(
-          child: CircularProgressIndicator(color: AppColors.navy),
-        ),
+        body: Center(child: CircularProgressIndicator(color: AppColors.navy)),
       );
     }
 
     final currentRole = ref.watch(currentRoleProvider);
     final isSignedIn = ref.watch(isSignedInProvider);
-    debugPrint("ROLE SELECT PAGE: isSignedIn = $isSignedIn, currentRole = $currentRole");
+    debugPrint(
+      "ROLE SELECT PAGE: isSignedIn = $isSignedIn, currentRole = $currentRole",
+    );
 
     // Check if returning from Web Google OAuth needing post-auth Admin Password Verification
     if (isSignedIn) {
-      final pendingAdminPrompt = LocalStoragePref.pref.getBool('pending_admin_prompt') ?? false;
+      final pendingAdminPrompt =
+          LocalStoragePref.pref.getBool('pending_admin_prompt') ?? false;
       if (pendingAdminPrompt && currentRole != UserRole.admin) {
         WidgetsBinding.instance.addPostFrameCallback((_) async {
           LocalStoragePref.pref.remove('pending_admin_prompt');
@@ -50,10 +54,14 @@ class RoleSelectPage extends ConsumerWidget {
           );
           if (code != null && code.isNotEmpty && context.mounted) {
             try {
-              final isVerified = await ref.read(usersApiServiceProvider).verifyAdmin(code);
+              final isVerified = await ref
+                  .read(usersApiServiceProvider)
+                  .verifyAdmin(code);
               if (isVerified && context.mounted) {
                 await ref.read(authProvider.notifier).refreshRole();
-                context.go('/feed');
+                context.go(
+                  defaultDestinationForRole(ref.read(currentRoleProvider)),
+                );
               } else if (context.mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(
@@ -74,10 +82,10 @@ class RoleSelectPage extends ConsumerWidget {
             }
           }
         });
-      } else {
+      } else if (!allowRoleChange) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (context.mounted) {
-            context.go('/feed');
+            context.go(defaultDestinationForRole(currentRole));
           }
         });
       }
@@ -131,7 +139,7 @@ class RoleSelectPage extends ConsumerWidget {
                           UserRole.guest;
                       WebSessionStorage.setItem('pending_role', 'guest');
                       WebSessionStorage.removeItem('pending_admin_prompt');
-                      context.go('/feed');
+                      context.go(defaultDestinationForRole(UserRole.guest));
                     },
                   ),
                   const SizedBox(height: AppSpacing.md),

@@ -30,13 +30,17 @@ class AppShell extends ConsumerWidget {
 
     // Automatically verify held admin code post-OAuth redirect
     if (isSignedIn && role != UserRole.admin) {
-      final pendingCode = ref.read(pendingAdminCodeProvider) ?? WebSessionStorage.getItem('pending_admin_code');
+      final pendingCode =
+          ref.read(pendingAdminCodeProvider) ??
+          WebSessionStorage.getItem('pending_admin_code');
       if (pendingCode != null && pendingCode.isNotEmpty) {
         WidgetsBinding.instance.addPostFrameCallback((_) async {
           ref.read(pendingAdminCodeProvider.notifier).state = null;
           WebSessionStorage.removeItem('pending_admin_code');
           try {
-            final isVerified = await ref.read(usersApiServiceProvider).verifyAdmin(pendingCode);
+            final isVerified = await ref
+                .read(usersApiServiceProvider)
+                .verifyAdmin(pendingCode);
             if (isVerified) {
               await ref.read(authProvider.notifier).refreshRole();
             } else if (context.mounted) {
@@ -64,6 +68,24 @@ class AppShell extends ConsumerWidget {
     final destinations = destinationsForRole(role);
     final width = MediaQuery.sizeOf(context).width;
     final useRail = width >= kRailBreakpoint;
+    final feedBranchIndex = kAllDestinations.indexWhere(
+      (destination) => destination.path == '/feed',
+    );
+    final homeBranchIndex = kAllDestinations.indexWhere(
+      (destination) => destination.path == '/home',
+    );
+
+    if (role == UserRole.guest &&
+        navigationShell.currentIndex == feedBranchIndex) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (context.mounted &&
+            ref.read(currentRoleProvider) == UserRole.guest &&
+            navigationShell.currentIndex == feedBranchIndex) {
+          navigationShell.goBranch(homeBranchIndex);
+        }
+      });
+      return const Scaffold(body: SizedBox.shrink());
+    }
 
     // IMPORTANT: `destinations` is a role-filtered subset of kAllDestinations,
     // but StatefulNavigationShell branch indices are fixed by the FULL list
@@ -140,9 +162,7 @@ class _DesktopSidebar extends StatelessWidget {
       width: 360, // 1.5x thicker than original 270
       decoration: const BoxDecoration(
         color: Colors.white,
-        border: Border(
-          right: BorderSide(color: AppColors.divider, width: 1),
-        ),
+        border: Border(right: BorderSide(color: AppColors.divider, width: 1)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -274,10 +294,7 @@ class _DesktopSidebar extends StatelessWidget {
             padding: const EdgeInsets.all(16),
             child: Container(
               width: double.infinity,
-              padding: const EdgeInsets.symmetric(
-                horizontal: 14,
-                vertical: 12,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               decoration: BoxDecoration(
                 color: AppColors.ivoryDeep,
                 borderRadius: BorderRadius.circular(AppRadius.md),

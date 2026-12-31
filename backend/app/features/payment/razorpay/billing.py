@@ -26,7 +26,7 @@ def normalize_fee_type(value: str) -> str:
 
 
 def fee_to_rupees(fees: float) -> int:
-    """Convert students.fees (double) to whole rupees. Refuses paise instead of rounding money."""
+    """Convert aggregate subject fees to whole rupees, refusing paise instead of rounding."""
     try:
         amount = Decimal(str(fees))
     except InvalidOperation:

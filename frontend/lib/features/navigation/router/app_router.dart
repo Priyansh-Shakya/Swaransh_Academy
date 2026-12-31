@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:swaransh_academy/Core/auth/auth_notifier.dart';
+import 'package:swaransh_academy/Core/auth/user_role.dart';
 import 'package:swaransh_academy/features/admission/domain/admission_form_record.dart';
 import 'package:swaransh_academy/features/admission/presentation/admin_admission_detail_page.dart';
 import 'package:swaransh_academy/features/admission/presentation/admission_form_screen.dart';
@@ -27,6 +29,7 @@ import '../../students/presentation/student_detail_page.dart';
 import '../../students/presentation/students_page.dart';
 import '../presentation/app_shell.dart';
 import '../presentation/chat_assistant_overlay.dart';
+import '../presentation/nav_destinations.dart';
 
 /// Branch order here MUST match kAllDestinations order in
 /// nav_destinations.dart - both drive index-based navigation off the same
@@ -62,6 +65,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/feed',
+                redirect: (context, state) async {
+                  final user = await ref.read(authProvider.future);
+                  return user.role == UserRole.guest
+                      ? defaultDestinationForRole(user.role)
+                      : null;
+                },
                 builder: (_, __) => const FeedPage(),
                 routes: [
                   GoRoute(
@@ -189,7 +198,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             AdminAdmissionDetailPage(form: state.extra as AdmissionFormRecord),
       ),
       // Routes to add alongside /splash (top-level, outside StatefulShellRoute):
-      GoRoute(path: '/role-select', builder: (_, __) => const RoleSelectPage()),
+      GoRoute(
+        path: '/role-select',
+        builder: (_, state) => RoleSelectPage(
+          allowRoleChange: state.extra == true,
+        ),
+      ),
       GoRoute(
         path: '/auth',
         builder: (context, state) {

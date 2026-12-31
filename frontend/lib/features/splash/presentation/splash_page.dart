@@ -19,6 +19,7 @@ import 'package:swaransh_academy/Core/auth/auth_notifier.dart';
 
 import '../../../Core/theme/app_colors.dart';
 import '../../../Core/theme/staff_line_divider.dart';
+import '../../navigation/presentation/nav_destinations.dart';
 
 // Replace / verify these imports match your project structure:
 // import 'package:your_app/core/constants/app_colors.dart';
@@ -195,7 +196,11 @@ class _SplashPageState extends ConsumerState<SplashPage>
         if (!mounted) return;
         final currentRoute = GoRouterState.of(context).matchedLocation;
         if (currentRoute == '/splash' || currentRoute == '/') {
-          context.go(authState.isAuthenticated ? '/feed' : '/role-select');
+          context.go(
+            authState.isAuthenticated
+                ? defaultDestinationForRole(authState.role)
+                : '/role-select',
+          );
         }
       } catch (_) {
         if (mounted) context.go('/role-select');
@@ -233,7 +238,7 @@ class _SplashPageState extends ConsumerState<SplashPage>
     if (currentRoute == '/splash' || currentRoute == '/') {
       if (isSignedIn) {
         debugPrint("SPLASH: Navigating to /feed");
-        context.go('/feed');
+        context.go(defaultDestinationForRole(ref.read(currentRoleProvider)));
       } else {
         debugPrint("SPLASH: Navigating to /role-select");
         context.go('/role-select');

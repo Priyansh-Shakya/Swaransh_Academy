@@ -133,6 +133,8 @@ def get_tables_schema(tables: list[str]):
                 "batch",
                 "fee_type",
             ],
+            "student_subjects": ["batch"],
+            "admission_subjects": ["batch"],
         },
 
         "users":
@@ -153,13 +155,9 @@ def get_tables_schema(tables: list[str]):
             admission_type*:admission_type,
             learning_mode*:learning_mode,
             department*:department,
-            batch*:batch,
             education_qualification*:education_qualification,
             admission_status*:admission_status,
             status*:student_status,
-            start_time*:time,
-            end_time*:time,
-            subject*:text,
             courses:text[],
             dob*:date,
             father_name*:text,
@@ -171,12 +169,45 @@ def get_tables_schema(tables: list[str]):
             date_of_joining*:date,
             contact:text,
             email*:text,
-            fees*:double precision,
             fee_type:fee_type,
             fee_paid_till:date,
             image_url:text,
             created_at:timestamptz,
-            updated_at:timestamptz
+            updated_at:timestamptz,
+            batch:batch (deprecated compatibility field),
+            start_time:time (deprecated compatibility field),
+            end_time:time (deprecated compatibility field),
+            subject:text (deprecated compatibility field),
+            fees:double precision (deprecated aggregate compatibility field)
+        )""",
+
+        "subjects":
+        """subjects(
+            id*:bigint,
+            name*:text(unique),
+            is_active*:boolean
+        )""",
+
+        "student_subjects":
+        """student_subjects(
+            student_id*:bigint->students.id(CASCADE),
+            subject_id*:bigint->subjects.id,
+            batch*:batch,
+            start_time*:time,
+            end_time*:time,
+            fee*:numeric(10,2),
+            PRIMARY KEY(student_id, subject_id)
+        )""",
+
+        "admission_subjects":
+        """admission_subjects(
+            admission_id*:bigint->admissions.id(CASCADE),
+            subject_id*:bigint->subjects.id,
+            batch*:batch,
+            start_time*:time,
+            end_time*:time,
+            fee*:numeric(10,2),
+            PRIMARY KEY(admission_id, subject_id)
         )""",
 
         "payment":
@@ -242,6 +273,10 @@ def get_tables_schema(tables: list[str]):
         "relationships": [
             ("admissions", "user_id -> users.user_id (SET NULL)"),
             ("students", "user_id -> users.user_id (SET NULL)"),
+            ("student_subjects", "student_id -> students.id (CASCADE)"),
+            ("student_subjects", "subject_id -> subjects.id"),
+            ("admission_subjects", "admission_id -> admissions.id (CASCADE)"),
+            ("admission_subjects", "subject_id -> subjects.id"),
             ("payment", "student_id -> students.id (CASCADE)"),
             ("payment", "superseded_by -> payment.id (SET NULL)"),
         ],

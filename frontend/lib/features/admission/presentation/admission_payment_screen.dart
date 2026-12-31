@@ -84,13 +84,15 @@ class _AdmissionPaymentScreenState
                     'Department',
                     formState.department.replaceAll('_', ' '),
                   ),
-                  _SummaryRow('Subject', formState.subject),
                   _SummaryRow('Mode', formState.learningMode),
-                  _SummaryRow(
-                    'Batch',
-                    '${formState.batch} · '
-                        '${formatTime12Hour(formState.startTime)}–'
-                        '${formatTime12Hour(formState.endTime)}',
+                  ...formState.subjects.map(
+                    (subject) => _SummaryRow(
+                      subject.subjectName,
+                      '${subject.batch} · '
+                      '${formatTime12Hour(subject.startTime)}–'
+                      '${formatTime12Hour(subject.endTime)} · '
+                      '₹${(subject.fee ?? 0).toStringAsFixed(0)}',
+                    ),
                   ),
                   const SizedBox(height: AppSpacing.md),
                   const Center(child: StaffLineDivider(width: 40)),
@@ -105,9 +107,7 @@ class _AdmissionPaymentScreenState
                         ),
                       ),
                       Text(
-                        fees != null
-                            ? '\u20B9${fees.toStringAsFixed(0)} / $feeType'
-                            : '—',
+                        '\u20B9${fees.toStringAsFixed(0)} / $feeType',
                         style: AppTypography.headlineMedium.copyWith(
                           color: AppColors.navy,
                         ),

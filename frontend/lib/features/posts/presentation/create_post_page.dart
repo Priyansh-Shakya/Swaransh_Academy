@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:swaransh_academy/Core/auth/auth_notifier.dart';
 import 'package:swaransh_academy/Core/auth/user_role.dart';
 import 'package:swaransh_academy/Core/dio_client/dio_client_provider.dart';
+import 'package:swaransh_academy/Core/enums/form_fields.dart';
 import 'package:swaransh_academy/Core/service/supabase_object_storage/object_storage.dart';
 import 'package:swaransh_academy/Core/theme/app_colors.dart';
 import 'package:swaransh_academy/Core/theme/app_spacing.dart';
@@ -11,6 +12,8 @@ import 'package:swaransh_academy/Core/theme/app_typography.dart';
 import 'package:swaransh_academy/Core/widgets/image_picker_field.dart';
 import 'package:swaransh_academy/features/posts/data/posts_repository.dart';
 import 'package:swaransh_academy/features/posts/domain/post.dart';
+import 'package:swaransh_academy/features/subjects/data/subjects_api_service.dart';
+import 'package:swaransh_academy/features/subjects/widgets/searchable_subject_dropdown.dart';
 
 class CreatePostPage extends ConsumerStatefulWidget {
   const CreatePostPage({super.key});
@@ -25,6 +28,8 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
   final _contentController = TextEditingController();
   final _photoController = ImagePickerController();
   PostType _postType = PostType.text;
+  int? _subjectId;
+  String? _batch;
   bool _saving = false;
 
   @override
@@ -45,6 +50,7 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
     }
 
     final isWide = MediaQuery.sizeOf(context).width >= 700;
+    final subjectsAsync = ref.watch(subjectsProvider);
     return Scaffold(
       backgroundColor: AppColors.ivory,
       appBar: AppBar(title: const Text('Create post')),
@@ -79,6 +85,102 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
                         'Post an academy update or a photo moment.',
                         style: AppTypography.bodySmall.copyWith(
                           color: AppColors.textSecondary,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.lg),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(AppSpacing.md),
+                        decoration: BoxDecoration(
+                          color: AppColors.surface,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: AppColors.divider),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Audience',
+                              style: Theme.of(context).textTheme.titleMedium
+                                  ?.copyWith(
+                                    color: AppColors.navy,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                            ),
+                            const SizedBox(height: AppSpacing.xs),
+                            Text(
+                              'Leave both filters empty to share with everyone. '
+                              'When both are selected, students must match both.',
+                              style: AppTypography.bodySmall.copyWith(
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                            const SizedBox(height: AppSpacing.md),
+                            subjectsAsync.when(
+                              loading: () => const Padding(
+                                padding: EdgeInsets.symmetric(
+                                  vertical: AppSpacing.sm,
+                                ),
+                                child: Center(
+                                  child: CircularProgressIndicator(),
+                                ),
+                              ),
+                              error: (error, _) => Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Could not load subject filters: $error',
+                                  ),
+                                  TextButton(
+                                    onPressed: () =>
+                                        ref.invalidate(subjectsProvider),
+                                    child: const Text('Retry'),
+                                  ),
+                                ],
+                              ),
+                              data: (subjects) => subjects.isEmpty
+                                  ? const Text(
+                                      'No active subjects are available for filtering.',
+                                    )
+                                  : SearchableSubjectDropdown(
+                                      subjects: subjects,
+                                      selectedSubjectId: _subjectId,
+                                      label: 'Subject filter',
+                                      onChanged: (id) =>
+                                          setState(() => _subjectId = id),
+                                    ),
+                            ),
+                            const SizedBox(height: AppSpacing.md),
+                            DropdownButtonFormField<String>(
+                              initialValue: _batch ?? '',
+                              isExpanded: true,
+                              style: Theme.of(context).textTheme.titleMedium
+                                  ?.copyWith(
+                                    color: AppColors.navy,
+                                    fontWeight: FontWeight.normal,
+                                  ),
+                              decoration: const InputDecoration(
+                                labelText: 'Batch filter',
+                              ),
+                              items: [
+                                const DropdownMenuItem(
+                                  value: '',
+                                  child: Text('All batches'),
+                                ),
+                                ...AppOptions.batch.map(
+                                  (option) => DropdownMenuItem(
+                                    value: option.value,
+                                    child: Text(option.label),
+                                  ),
+                                ),
+                              ],
+                              onChanged: (batch) => setState(
+                                () => _batch = batch == null || batch.isEmpty
+                                    ? null
+                                    : batch,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                       const SizedBox(height: AppSpacing.lg),
@@ -227,6 +329,8 @@ class _CreatePostPageState extends ConsumerState<CreatePostPage> {
               title: _optionalText(_titleController.text),
               content: _optionalText(_contentController.text),
               attachment: attachment,
+              subjectId: _subjectId,
+              batch: _batch,
             ),
           );
 

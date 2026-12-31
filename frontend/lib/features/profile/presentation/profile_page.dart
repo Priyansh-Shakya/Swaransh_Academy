@@ -15,11 +15,11 @@ import '../../../Core/theme/app_colors.dart';
 import '../../../Core/theme/app_spacing.dart';
 import '../../../Core/theme/app_typography.dart';
 import '../../../Core/theme/staff_line_divider.dart';
-import '../../../Core/utils/time_format.dart';
 import '../../../Core/widgets/student_fields_form.dart';
 import '../../navigation/presentation/app_shell.dart';
 import '../../profile/data/profile_notifier.dart';
 import '../../students/domain/student.dart';
+import '../../subjects/widgets/subject_enrollments_field.dart';
 
 class ProfilePage extends ConsumerWidget {
   const ProfilePage({super.key});
@@ -208,14 +208,8 @@ class _ProfileBody extends StatelessWidget {
       'address': TextEditingController(text: student.address ?? ''),
       'scholarNo': TextEditingController(text: student.scholarNo ?? ''),
       'dateOfJoining': TextEditingController(text: student.dateOfJoining ?? ''),
-      'fees': TextEditingController(
-        text: student.fees?.toStringAsFixed(0) ?? '',
-      ),
       'religion': TextEditingController(text: student.religion ?? ''),
       'caste': TextEditingController(text: student.caste ?? ''),
-      'subject': TextEditingController(text: student.subject),
-      'startTime': TextEditingController(text: student.startTime),
-      'endTime': TextEditingController(text: student.endTime),
     };
 
     final values = {
@@ -224,7 +218,6 @@ class _ProfileBody extends StatelessWidget {
       'department': student.department,
       'admissionType': student.admissionType,
       'learningMode': student.learningMode,
-      'batch': student.batch,
       'feeType': student.feeType,
     };
 
@@ -258,6 +251,11 @@ class _ProfileBody extends StatelessWidget {
                     StudentFieldSection.contact,
                     StudentFieldSection.course,
                   },
+                ),
+                SubjectEnrollmentsField(
+                  value: student.subjects,
+                  editable: false,
+                  onChanged: (_) {},
                 ),
                 const SizedBox(height: AppSpacing.lg),
                 const Center(child: StaffLineDivider(width: 56)),
@@ -392,7 +390,9 @@ class _ProfileHero extends StatelessWidget {
               ),
               const SizedBox(height: 4),
               Text(
-                student.subject,
+                student.subjects
+                    .map((subject) => subject.subjectName)
+                    .join(', '),
                 style: AppTypography.bodyMedium.copyWith(
                   color: AppColors.goldLight,
                 ),
@@ -463,15 +463,16 @@ class _CourseBanner extends StatelessWidget {
           ),
           Container(width: 1, height: 32, color: AppColors.divider),
           Expanded(
-            child: _BannerStat(label: 'Batch', value: student.batch),
+            child: _BannerStat(
+              label: 'Subjects',
+              value: student.subjects.length.toString(),
+            ),
           ),
           Container(width: 1, height: 32, color: AppColors.divider),
           Expanded(
             child: _BannerStat(
-              label: 'Timing',
-              value:
-                  '${formatTime12Hour(student.startTime)}–'
-                  '${formatTime12Hour(student.endTime)}',
+              label: 'Monthly fee',
+              value: '₹${student.fees.toStringAsFixed(0)}',
             ),
           ),
         ],
@@ -535,7 +536,7 @@ class _FeesCardState extends ConsumerState<_FeesCard> {
   Widget build(BuildContext context) {
     final student = widget.student;
     final studentId = student.id;
-    final hasFees = student.fees != null;
+    final hasFees = student.fees > 0;
     final fallbackIsDue = _checkIfDue(student);
 
     final now = DateTime.now();
@@ -556,7 +557,7 @@ class _FeesCardState extends ConsumerState<_FeesCard> {
 
     final canPay = feeStatus?.canPay ?? fallbackIsDue;
     final cycleLabel = feeStatus?.cycleLabel ?? '';
-    final cycleFee = feeStatus?.cycleFee ?? (student.fees?.toInt() ?? 0);
+    final cycleFee = feeStatus?.cycleFee ?? student.fees.toInt();
     final cyclePaid = feeStatus?.cyclePaid ?? 0;
     final cycleBalance = feeStatus?.cycleBalance ?? cycleFee;
     final partAvailable = feeStatus?.partPaymentAvailable ?? false;
@@ -611,7 +612,7 @@ class _FeesCardState extends ConsumerState<_FeesCard> {
                 child: _FeeStat(
                   label: 'Amount',
                   value: hasFees
-                      ? '\u20B9${student.fees!.toStringAsFixed(0)}'
+                      ? '\u20B9${student.fees.toStringAsFixed(0)}'
                       : '—',
                 ),
               ),
@@ -624,7 +625,9 @@ class _FeesCardState extends ConsumerState<_FeesCard> {
               Expanded(
                 child: _FeeStat(
                   label: 'Paid Till',
-                  value: (student.feePaidTill != null && student.feePaidTill!.isNotEmpty)
+                  value:
+                      (student.feePaidTill != null &&
+                          student.feePaidTill!.isNotEmpty)
                       ? student.feePaidTill!
                       : '—',
                   valueColor: paidTillColor,
@@ -635,7 +638,9 @@ class _FeesCardState extends ConsumerState<_FeesCard> {
           if (cycleFee > 0) ...[
             const SizedBox(height: AppSpacing.md),
             LinearProgressIndicator(
-              value: cycleFee > 0 ? (cyclePaid / cycleFee).clamp(0.0, 1.0) : 0.0,
+              value: cycleFee > 0
+                  ? (cyclePaid / cycleFee).clamp(0.0, 1.0)
+                  : 0.0,
               backgroundColor: AppColors.divider,
               color: cycleBalance == 0 ? AppColors.active : AppColors.gold,
               minHeight: 6,
@@ -653,7 +658,9 @@ class _FeesCardState extends ConsumerState<_FeesCard> {
                   'Balance: \u20B9$cycleBalance',
                   style: AppTypography.caption.copyWith(
                     fontWeight: FontWeight.w700,
-                    color: cycleBalance > 0 ? AppColors.error : AppColors.active,
+                    color: cycleBalance > 0
+                        ? AppColors.error
+                        : AppColors.active,
                   ),
                 ),
               ],
@@ -725,7 +732,9 @@ class _FeesCardState extends ConsumerState<_FeesCard> {
             Center(
               child: Text(
                 feeStatus!.cannotPayReason!,
-                style: AppTypography.caption.copyWith(color: AppColors.textSecondary),
+                style: AppTypography.caption.copyWith(
+                  color: AppColors.textSecondary,
+                ),
                 textAlign: TextAlign.center,
               ),
             ),
