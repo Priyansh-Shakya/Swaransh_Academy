@@ -222,24 +222,77 @@ class StudentSubjectReportItem {
 }
 
 class FeesOverview {
-  const FeesOverview({required this.month, required this.unpaidStudentsCount});
+  const FeesOverview({
+    required this.month,
+    required this.unpaidStudentsCount,
+    required this.previousDueAmount,
+    required this.billingStartDate,
+    required this.billingNotTracked,
+  });
 
   final String month;
   final int unpaidStudentsCount;
+  final double previousDueAmount;
+  final DateTime billingStartDate;
+  final bool billingNotTracked;
 
   factory FeesOverview.fromJson(Map<String, dynamic> json) => FeesOverview(
     month: json['month'] as String,
     unpaidStudentsCount: (json['unpaid_students_count'] as num).toInt(),
+    previousDueAmount: (json['previous_due_amount'] as num).toDouble(),
+    billingStartDate: DateTime.parse(json['billing_start_date'] as String),
+    billingNotTracked: json['billing_not_tracked'] as bool,
+  );
+}
+
+class BillingStartDate {
+  const BillingStartDate({required this.date});
+
+  final DateTime date;
+
+  factory BillingStartDate.fromJson(Map<String, dynamic> json) =>
+      BillingStartDate(
+        date: DateTime.parse(json['billing_start_date'] as String),
+      );
+}
+
+class BillingStartDatePreview {
+  const BillingStartDatePreview({
+    required this.currentDate,
+    required this.proposedDate,
+    required this.month,
+    required this.affectedStudentsCount,
+    required this.amountDelta,
+  });
+
+  final DateTime currentDate;
+  final DateTime proposedDate;
+  final String month;
+  final int affectedStudentsCount;
+  final double amountDelta;
+
+  factory BillingStartDatePreview.fromJson(
+    Map<String, dynamic> json,
+  ) => BillingStartDatePreview(
+    currentDate: DateTime.parse(json['current_billing_start_date'] as String),
+    proposedDate: DateTime.parse(json['proposed_billing_start_date'] as String),
+    month: json['month'] as String,
+    affectedStudentsCount: (json['affected_students_count'] as num).toInt(),
+    amountDelta: (json['amount_delta'] as num).toDouble(),
   );
 }
 
 class FeesReport {
   const FeesReport({
     required this.month,
+    required this.billingStartDate,
+    required this.billingNotTracked,
     required this.amountCollected,
     required this.amountPending,
     required this.paidStudentsCount,
     required this.unpaidStudentsCount,
+    required this.upcomingStudentsCount,
+    required this.notBilledStudentsCount,
     required this.yearToDateRevenue,
     required this.paymentModes,
     required this.recentPayments,
@@ -248,10 +301,14 @@ class FeesReport {
   });
 
   final String month;
+  final DateTime billingStartDate;
+  final bool billingNotTracked;
   final double amountCollected;
   final double amountPending;
   final int paidStudentsCount;
   final int unpaidStudentsCount;
+  final int upcomingStudentsCount;
+  final int notBilledStudentsCount;
   final double yearToDateRevenue;
   final List<FeePaymentModeSummary> paymentModes;
   final List<RecentFeePayment> recentPayments;
@@ -260,10 +317,14 @@ class FeesReport {
 
   factory FeesReport.fromJson(Map<String, dynamic> json) => FeesReport(
     month: json['month'] as String,
+    billingStartDate: DateTime.parse(json['billing_start_date'] as String),
+    billingNotTracked: json['billing_not_tracked'] as bool,
     amountCollected: (json['amount_collected'] as num).toDouble(),
     amountPending: (json['amount_pending'] as num).toDouble(),
     paidStudentsCount: (json['paid_students_count'] as num).toInt(),
     unpaidStudentsCount: (json['unpaid_students_count'] as num).toInt(),
+    upcomingStudentsCount: (json['upcoming_students_count'] as num).toInt(),
+    notBilledStudentsCount: (json['not_billed_students_count'] as num).toInt(),
     yearToDateRevenue: (json['year_to_date_revenue'] as num).toDouble(),
     paymentModes: _readList(
       json,
@@ -348,9 +409,10 @@ class FeeStudentReportItem {
     required this.monthlyFeeNote,
     required this.amountDue,
     required this.thisMonthDue,
-    required this.arrears,
-    required this.arrearsByMonth,
+    required this.previousDue,
+    required this.previousDueByMonth,
     required this.paidTill,
+    required this.dueDate,
     required this.status,
     required this.overdueCycles,
   });
@@ -364,9 +426,10 @@ class FeeStudentReportItem {
   final String? monthlyFeeNote;
   final double amountDue;
   final double thisMonthDue;
-  final double arrears;
-  final List<FeeMonthDue> arrearsByMonth;
+  final double previousDue;
+  final List<FeeMonthDue> previousDueByMonth;
   final DateTime? paidTill;
+  final DateTime? dueDate;
   final String status;
   final int overdueCycles;
 
@@ -383,14 +446,17 @@ class FeeStudentReportItem {
         monthlyFeeNote: json['monthly_fee_note'] as String?,
         amountDue: (json['amount_due'] as num).toDouble(),
         thisMonthDue: (json['this_month_due'] as num).toDouble(),
-        arrears: (json['arrears'] as num).toDouble(),
-        arrearsByMonth: _readList(
+        previousDue: (json['previous_due'] as num).toDouble(),
+        previousDueByMonth: _readList(
           json,
-          'arrears_by_month',
+          'previous_due_by_month',
         ).map(FeeMonthDue.fromJson).toList(),
         paidTill: json['paid_till'] == null
             ? null
             : DateTime.parse(json['paid_till'] as String),
+        dueDate: json['due_date'] == null
+            ? null
+            : DateTime.parse(json['due_date'] as String),
         status: json['status'] as String,
         overdueCycles: (json['overdue_cycles'] as num).toInt(),
       );

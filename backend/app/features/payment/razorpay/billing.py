@@ -98,6 +98,26 @@ def current_cycle(
     return start, end
 
 
+def first_cycle_at_or_after(
+    fee_paid_till: date | None,
+    date_of_joining: date,
+    fee_type: str,
+    minimum_start: date,
+) -> tuple[date, date]:
+    """Skip complete scheduled cycles that begin before the billing cutoff."""
+    paid_through = fee_paid_till
+    while True:
+        start, end = coverage(
+            paid_through,
+            date_of_joining,
+            fee_type,
+            cycles=1,
+        )
+        if start >= minimum_start:
+            return start, end
+        paid_through = end
+
+
 def cycle_label(start: date, end: date) -> str:
     """Format cycle date range for display.
     Examples:

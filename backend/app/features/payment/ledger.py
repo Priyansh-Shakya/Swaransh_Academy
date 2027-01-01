@@ -4,6 +4,7 @@ import logging
 
 from fastapi import HTTPException
 
+from app.features.payment import billing_settings
 from app.features.payment.razorpay import billing
 
 log = logging.getLogger(__name__)
@@ -102,7 +103,13 @@ async def apply_payment(
             raise HTTPException(422, "Student has no fees or fee_type set")
         c_fee = billing.fee_to_rupees(student["fees"])
         f_type = billing.normalize_fee_type(student["fee_type"])
-        c_start, c_end = billing.current_cycle(student["fee_paid_till"], student["date_of_joining"], f_type)
+        billing_start_date = await billing_settings.get_billing_start_date(db)
+        c_start, c_end = billing.first_cycle_at_or_after(
+            student["fee_paid_till"],
+            student["date_of_joining"],
+            f_type,
+            billing_start_date,
+        )
 
     # Resolve payment_type and category if first payment
     has_active = await db.fetchval(

@@ -30,6 +30,8 @@ void main() {
     expect(find.text('Admissions'), findsOneWidget);
     expect(find.text('Fees'), findsOneWidget);
     expect(find.text('Report Month'), findsOneWidget);
+    expect(find.text('Billing cycle start'), findsOneWidget);
+    expect(find.textContaining('2027'), findsOneWidget);
     expect(find.byType(ExpansionTile), findsNWidgets(3));
     expect(find.byIcon(Icons.arrow_forward_ios_rounded), findsOneWidget);
     expect(api.coursesMonths, isEmpty);
@@ -107,7 +109,7 @@ void main() {
     expect(find.text('Total active courses'), findsOneWidget);
   });
 
-  testWidgets('fees tile shows the selected month unpaid count', (
+  testWidgets('fees tile shows unpaid count and previous due amount', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(390, 844);
@@ -129,23 +131,105 @@ void main() {
       scrollable: find.byType(Scrollable).first,
     );
 
-    expect(find.text('4 unpaid'), findsOneWidget);
+    expect(find.text('4 unpaid · ₹1,200 previous due'), findsOneWidget);
     expect(api.feesOverviewMonths, hasLength(1));
+  });
+
+  testWidgets('fees tile says when the report month is not tracked', (
+    tester,
+  ) async {
+    final api = _FakeStatisticsApiService(billingNotTracked: true);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [statisticsApiServiceProvider.overrideWithValue(api)],
+        child: const MaterialApp(home: StatisticsPage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Fees'),
+      120,
+      scrollable: find.byType(Scrollable).first,
+    );
+
+    expect(find.text('Billing not tracked this month'), findsOneWidget);
+  });
+
+  testWidgets('billing date is previewed before saving', (tester) async {
+    final api = _FakeStatisticsApiService();
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [statisticsApiServiceProvider.overrideWithValue(api)],
+        child: const MaterialApp(home: StatisticsPage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('billing-start-date-picker')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+
+    expect(api.previewedMonths, hasLength(1));
+    expect(find.textContaining('hide ₹18000.00 in dues'), findsOneWidget);
+    expect(find.textContaining('12 students'), findsOneWidget);
+    expect(api.savedDates, isEmpty);
+
+    await tester.tap(find.text('Save date'));
+    await tester.pumpAndSettle();
+
+    expect(api.savedDates, [DateTime(2027, 1, 1)]);
   });
 }
 
 class _FakeStatisticsApiService extends StatisticsApiService {
-  _FakeStatisticsApiService() : super(Dio());
+  _FakeStatisticsApiService({this.billingNotTracked = false}) : super(Dio());
 
+  final bool billingNotTracked;
   final coursesMonths = <String>[];
   final postsMonths = <String>[];
   final admissionsMonths = <String>[];
   final feesOverviewMonths = <String>[];
+  final previewedMonths = <String>[];
+  final savedDates = <DateTime>[];
+
+  @override
+  Future<BillingStartDate> getBillingStartDate() async =>
+      BillingStartDate(date: DateTime(2027, 1, 1));
+
+  @override
+  Future<BillingStartDatePreview> previewBillingStartDate({
+    required DateTime date,
+    required String month,
+  }) async {
+    previewedMonths.add(month);
+    return BillingStartDatePreview(
+      currentDate: DateTime(2027, 1, 1),
+      proposedDate: date,
+      month: month,
+      affectedStudentsCount: 12,
+      amountDelta: 18000,
+    );
+  }
+
+  @override
+  Future<BillingStartDate> setBillingStartDate(DateTime date) async {
+    savedDates.add(date);
+    return BillingStartDate(date: date);
+  }
 
   @override
   Future<FeesOverview> getFeesOverview(String month) async {
     feesOverviewMonths.add(month);
-    return FeesOverview(month: month, unpaidStudentsCount: 4);
+    return FeesOverview(
+      month: month,
+      unpaidStudentsCount: 4,
+      previousDueAmount: 1200,
+      billingStartDate: DateTime(2027, 1, 1),
+      billingNotTracked: billingNotTracked,
+    );
   }
 
   @override

@@ -25,3 +25,7 @@ final feesOverviewProvider = FutureProvider.family<FeesOverview, String>(
 final feesReportProvider = FutureProvider.family<FeesReport, String>(
   (ref, month) => ref.watch(statisticsApiServiceProvider).getFeesReport(month),
 );
+
+final billingStartDateProvider = FutureProvider<BillingStartDate>(
+  (ref) => ref.watch(statisticsApiServiceProvider).getBillingStartDate(),
+);

@@ -2,7 +2,7 @@ from datetime import date, datetime
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class CourseReportItem(BaseModel):
@@ -75,6 +75,26 @@ class AdmissionsReport(BaseModel):
 class FeesOverview(BaseModel):
     month: str
     unpaid_students_count: int
+    previous_due_amount: float
+    billing_start_date: date
+    billing_not_tracked: bool
+
+
+class BillingStartDate(BaseModel):
+    billing_start_date: date
+
+
+class BillingStartDatePreviewRequest(BaseModel):
+    billing_start_date: date
+    month: str = Field(pattern=r'^\d{4}-(0[1-9]|1[0-2])$')
+
+
+class BillingStartDatePreview(BaseModel):
+    current_billing_start_date: date
+    proposed_billing_start_date: date
+    month: str
+    affected_students_count: int
+    amount_delta: float
 
 
 class FeePaymentModeSummary(BaseModel):
@@ -106,19 +126,24 @@ class FeeStudentReportItem(BaseModel):
     monthly_fee_note: str | None
     amount_due: float
     this_month_due: float
-    arrears: float
-    arrears_by_month: list[FeeMonthDue]
+    previous_due: float
+    previous_due_by_month: list[FeeMonthDue]
     paid_till: date | None
-    status: Literal['paid', 'unpaid']
+    due_date: date | None
+    status: Literal['paid', 'unpaid', 'upcoming', 'not_billed']
     overdue_cycles: int
 
 
 class FeesReport(BaseModel):
     month: str
+    billing_start_date: date
+    billing_not_tracked: bool
     amount_collected: float
     amount_pending: float
     paid_students_count: int
     unpaid_students_count: int
+    upcoming_students_count: int
+    not_billed_students_count: int
     year_to_date_revenue: float
     payment_modes: list[FeePaymentModeSummary]
     recent_payments: list[RecentFeePayment]

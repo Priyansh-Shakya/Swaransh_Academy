@@ -8,7 +8,7 @@ from datetime import date
 from fastapi import HTTPException
 
 from app.core import fcm_service
-from app.features.payment import ledger
+from app.features.payment import billing_settings, ledger
 from . import billing, client, repository as repo
 from .config import settings
 from .models import (
@@ -123,7 +123,13 @@ async def start_payment(db, user: dict, body: StartPaymentRequest) -> CheckoutOp
 
         fee_rupees, fee_type = _fee_details(student)
         today = billing.today_ist()
-        c_start, c_end = billing.current_cycle(student["fee_paid_till"], student["date_of_joining"], fee_type)
+        billing_start_date = await billing_settings.get_billing_start_date(db)
+        c_start, c_end = billing.first_cycle_at_or_after(
+            student["fee_paid_till"],
+            student["date_of_joining"],
+            fee_type,
+            billing_start_date,
+        )
         c_paid = await repo.get_cycle_paid(db, student["id"], c_start)
         c_balance = max(0, fee_rupees - c_paid)
 
@@ -370,7 +376,27 @@ async def get_fee_status(db, user: dict, student_id: int, is_admin_user: bool = 
 
     fee_rupees, fee_type = _fee_details(student)
     today = billing.today_ist()
-    c_start, c_end = billing.current_cycle(student["fee_paid_till"], student["date_of_joining"], fee_type)
+    billing_start_date = await billing_settings.get_billing_start_date(db)
+    if student["fee_paid_till"] and student["fee_paid_till"] >= today:
+        c_start, c_end = billing.current_cycle(
+            student["fee_paid_till"],
+            student["date_of_joining"],
+            fee_type,
+        )
+        if c_start < billing_start_date:
+            c_start, c_end = billing.first_cycle_at_or_after(
+                student["fee_paid_till"],
+                student["date_of_joining"],
+                fee_type,
+                billing_start_date,
+            )
+    else:
+        c_start, c_end = billing.first_cycle_at_or_after(
+            student["fee_paid_till"],
+            student["date_of_joining"],
+            fee_type,
+            billing_start_date,
+        )
     c_lbl = billing.cycle_label(c_start, c_end)
 
     if student["fee_paid_till"] and student["fee_paid_till"] >= c_end:
@@ -390,7 +416,12 @@ async def get_fee_status(db, user: dict, student_id: int, is_admin_user: bool = 
         else:
             cannot_pay_reason = "Fees are paid up to date"
 
-    next_due = billing.cycle_start(student["fee_paid_till"], student["date_of_joining"])
+    next_due, _ = billing.first_cycle_at_or_after(
+        student["fee_paid_till"],
+        student["date_of_joining"],
+        fee_type,
+        billing_start_date,
+    )
 
     has_unlinked = await db.fetchval(
         """
@@ -443,7 +474,13 @@ async def toggle_partial_payment(
         raise HTTPException(404, "Student not found")
 
     fee_rupees, fee_type = _fee_details(student)
-    c_start, _ = billing.current_cycle(student["fee_paid_till"], student["date_of_joining"], fee_type)
+    billing_start_date = await billing_settings.get_billing_start_date(db)
+    c_start, _ = billing.first_cycle_at_or_after(
+        student["fee_paid_till"],
+        student["date_of_joining"],
+        fee_type,
+        billing_start_date,
+    )
     c_paid = await repo.get_cycle_paid(db, student["id"], c_start)
     c_balance = max(0, fee_rupees - c_paid)
 

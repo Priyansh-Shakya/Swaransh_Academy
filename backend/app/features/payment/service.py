@@ -8,7 +8,7 @@ from fastapi import HTTPException
 
 from app.core import fcm_service
 from app.core.helper import convert_enums_to_values
-from app.features.payment import ledger, repository
+from app.features.payment import billing_settings, ledger, repository
 from app.features.payment.model import Payment, PaymentCreate
 from app.features.payment.razorpay import billing
 
@@ -45,8 +45,12 @@ async def create_payment(
                 raise HTTPException(422, "Student has no fees or fee_type set")
             f_rupees = billing.fee_to_rupees(student["fees"])
             f_type = billing.normalize_fee_type(student["fee_type"])
-            c_start, _ = billing.current_cycle(
-                student["fee_paid_till"], student["date_of_joining"], f_type
+            billing_start_date = await billing_settings.get_billing_start_date(db)
+            c_start, _ = billing.first_cycle_at_or_after(
+                student["fee_paid_till"],
+                student["date_of_joining"],
+                f_type,
+                billing_start_date,
             )
             c_paid = await db.fetchval(
                 """

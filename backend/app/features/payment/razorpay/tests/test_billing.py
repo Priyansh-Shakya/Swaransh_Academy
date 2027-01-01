@@ -8,6 +8,7 @@ from app.features.payment.razorpay.billing import (
     cycle_label,
     cycle_start,
     fee_to_rupees,
+    first_cycle_at_or_after,
     normalize_fee_type,
 )
 
@@ -59,6 +60,17 @@ class TestBillingHelpers(unittest.TestCase):
         start, end = current_cycle(None, joining, "monthly")
         self.assertEqual(start, date(2026, 11, 21))
         self.assertEqual(end, date(2026, 12, 20))
+
+    def test_first_cycle_on_or_after_cutoff_keeps_joining_day_schedule(self):
+        joining = date(2026, 12, 15)
+        start, end = first_cycle_at_or_after(
+            None,
+            joining,
+            "monthly",
+            date(2027, 1, 1),
+        )
+        self.assertEqual(start, date(2027, 1, 15))
+        self.assertEqual(end, date(2027, 2, 14))
 
     def test_cycle_label_same_year(self):
         start = date(2026, 11, 21)

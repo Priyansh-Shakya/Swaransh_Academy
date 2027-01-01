@@ -4,7 +4,9 @@ import 'package:go_router/go_router.dart';
 import 'package:swaransh_academy/Core/theme/app_colors.dart';
 import 'package:swaransh_academy/Core/theme/app_spacing.dart';
 import 'package:swaransh_academy/Core/theme/app_typography.dart';
+import 'package:swaransh_academy/features/statistics/data/statistics_api_service.dart';
 import 'package:swaransh_academy/features/statistics/data/statistics_providers.dart';
+import 'package:swaransh_academy/features/statistics/presentation/statistics_formatters.dart';
 import 'package:swaransh_academy/features/statistics/presentation/statistics_report_sections.dart';
 import 'package:swaransh_academy/features/statistics/presentation/statistics_report_state.dart';
 
@@ -51,6 +53,8 @@ class _StatisticsPageState extends ConsumerState<StatisticsPage> {
             child: ListView(
               padding: const EdgeInsets.all(AppSpacing.md),
               children: [
+                _BillingStartTile(month: monthQuery),
+                const SizedBox(height: AppSpacing.md),
                 _MonthPicker(
                   month: month,
                   onMonthSelected: (selected) =>
@@ -133,8 +137,12 @@ class _StatisticsPageState extends ConsumerState<StatisticsPage> {
                           loading: () => const Text('Loading unpaid count...'),
                           error: (error, _) =>
                               Text('Could not load unpaid count: $error'),
-                          data: (report) =>
-                              Text('${report.unpaidStudentsCount} unpaid'),
+                          data: (report) => Text(
+                            report.billingNotTracked
+                                ? 'Billing not tracked this month'
+                                : '${report.unpaidStudentsCount} unpaid · '
+                                      '${formatRupees(report.previousDueAmount)} previous due',
+                          ),
                         ),
                         trailing: const Icon(
                           Icons.arrow_forward_ios_rounded,
@@ -171,6 +179,150 @@ class _StatisticsPageState extends ConsumerState<StatisticsPage> {
     }
     if (_expandedReports.contains(_ReportSection.admissions)) {
       ref.invalidate(admissionsReportProvider(month));
+    }
+  }
+}
+
+class _BillingStartTile extends ConsumerWidget {
+  const _BillingStartTile({required this.month});
+
+  final String month;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final billingStartDate = ref.watch(billingStartDateProvider);
+    return Material(
+      color: AppColors.goldLight.withValues(alpha: 0.2),
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        key: const ValueKey('billing-start-date-picker'),
+        borderRadius: BorderRadius.circular(14),
+        onTap: billingStartDate.hasValue
+            ? () => _editDate(context, ref, billingStartDate.value!.date)
+            : null,
+        child: Container(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: AppSpacing.md,
+          ),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: AppColors.gold, width: 1.5),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Icon(
+                    Icons.event_available_outlined,
+                    color: AppColors.navy,
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Text(
+                    'Billing cycle start',
+                    style: AppTypography.bodyMedium.copyWith(
+                      color: AppColors.textSecondary,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              Row(
+                children: [
+                  const SizedBox(width: 32),
+                  Expanded(
+                    child: billingStartDate.when(
+                      loading: () => const Text('Loading…'),
+                      error: (error, _) => Text(
+                        'Could not load: $error',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      data: (setting) => Text(
+                        MaterialLocalizations.of(
+                          context,
+                        ).formatMediumDate(setting.date),
+                        style: AppTypography.bodyLarge.copyWith(
+                          color: AppColors.navy,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const Icon(Icons.arrow_drop_down, color: AppColors.navy),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _editDate(
+    BuildContext context,
+    WidgetRef ref,
+    DateTime initialDate,
+  ) async {
+    final selectedDate = await showDatePicker(
+      context: context,
+      initialDate: initialDate,
+      firstDate: DateTime(2000),
+      lastDate: DateTime(2100),
+    );
+    if (selectedDate == null || !context.mounted) return;
+
+    try {
+      final preview = await ref
+          .read(statisticsApiServiceProvider)
+          .previewBillingStartDate(date: selectedDate, month: month);
+      if (!context.mounted) return;
+      final amount = preview.amountDelta.abs().toStringAsFixed(2);
+      final effect = preview.amountDelta >= 0
+          ? 'hide ₹$amount in dues'
+          : 'add ₹$amount in dues';
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Preview billing cycle change'),
+          content: Text(
+            'For $month, this will $effect for '
+            '${preview.affectedStudentsCount} students. '
+            'Existing joining dates and payment records will not be changed.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Save date'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !context.mounted) return;
+
+      await ref
+          .read(statisticsApiServiceProvider)
+          .setBillingStartDate(selectedDate);
+      ref.invalidate(billingStartDateProvider);
+      ref.invalidate(feesOverviewProvider);
+      ref.invalidate(feesReportProvider);
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Billing cycle start date updated.')),
+        );
+      }
+    } catch (error) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not update billing date: $error')),
+        );
+      }
     }
   }
 }

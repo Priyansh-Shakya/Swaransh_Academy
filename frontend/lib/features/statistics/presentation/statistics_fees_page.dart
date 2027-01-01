@@ -1,19 +1,21 @@
 import 'dart:convert';
 
-import 'package:file_saver/file_saver.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:swaransh_academy/Core/theme/app_colors.dart';
 import 'package:swaransh_academy/Core/theme/app_spacing.dart';
 import 'package:swaransh_academy/Core/theme/app_typography.dart';
+import 'package:swaransh_academy/features/statistics/data/statistics_file_exporter.dart';
 import 'package:swaransh_academy/features/statistics/data/statistics_providers.dart';
 import 'package:swaransh_academy/features/statistics/domain/statistics_report.dart';
+import 'package:swaransh_academy/features/statistics/presentation/statistics_formatters.dart';
 import 'package:swaransh_academy/features/statistics/presentation/statistics_report_sections.dart';
 import 'package:swaransh_academy/features/statistics/presentation/statistics_report_state.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-enum _FeeStatusPriority { unpaid, paid }
+enum _FeeStatusPriority { unpaid, upcoming, paid, notBilled }
 
 class StatisticsFeesPage extends ConsumerStatefulWidget {
   const StatisticsFeesPage({super.key});
@@ -91,6 +93,25 @@ class _StatisticsFeesPageState extends ConsumerState<StatisticsFeesPage> {
   ) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
+      Padding(
+        padding: const EdgeInsets.only(bottom: AppSpacing.md),
+        child: Text(
+          'Show dues from ${MaterialLocalizations.of(context).formatMediumDate(report.billingStartDate)}',
+          key: const ValueKey('fees-billing-start-date'),
+          style: AppTypography.bodySmall.copyWith(
+            color: AppColors.textSecondary,
+          ),
+        ),
+      ),
+      if (report.billingNotTracked) ...[
+        _ReportSectionCard(
+          title: 'Billing not tracked for this month',
+          subtitle:
+              'The selected report month is entirely before the billing start date. Payment history is unchanged.',
+          child: const SizedBox.shrink(),
+        ),
+        const SizedBox(height: AppSpacing.md),
+      ],
       Wrap(
         spacing: AppSpacing.sm,
         runSpacing: AppSpacing.sm,
@@ -122,6 +143,16 @@ class _StatisticsFeesPageState extends ConsumerState<StatisticsFeesPage> {
             count: report.unpaidStudentsCount,
             color: AppColors.error,
           ),
+          _CountCard(
+            label: 'Upcoming students',
+            count: report.upcomingStudentsCount,
+            color: AppColors.warning,
+          ),
+          _CountCard(
+            label: 'Not billed students',
+            count: report.notBilledStudentsCount,
+            color: AppColors.deptOther,
+          ),
         ],
       ),
       const SizedBox(height: AppSpacing.lg),
@@ -143,7 +174,7 @@ class _StatisticsFeesPageState extends ConsumerState<StatisticsFeesPage> {
                       title: Text(student.name),
                       subtitle: Text(
                         '${student.overdueCycles} unpaid billing cycles · '
-                        'Total due ${_formatRupees(student.amountDue)}',
+                        'Total due ${formatRupees(student.amountDue)}',
                       ),
                     ),
                 ],
@@ -171,7 +202,7 @@ class _StatisticsFeesPageState extends ConsumerState<StatisticsFeesPage> {
                         '${_modeLabel(payment.mode)}',
                       ),
                       trailing: Text(
-                        _formatRupees(payment.amount),
+                        formatRupees(payment.amount),
                         style: AppTypography.bodyMedium.copyWith(
                           color: AppColors.success,
                           fontWeight: FontWeight.w700,
@@ -214,7 +245,9 @@ class _StatisticsFeesPageState extends ConsumerState<StatisticsFeesPage> {
     final students = _sortStudents(report.students);
     return _ReportSectionCard(
       title: 'Student fee status',
-      subtitle: 'Monthly equivalent and unpaid amounts through $monthLabel.',
+      subtitle: report.billingNotTracked
+          ? 'No billing cycles are tracked for $monthLabel.'
+          : 'Status is for $monthLabel only; previous due is shown separately.',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -265,15 +298,25 @@ class _StatisticsFeesPageState extends ConsumerState<StatisticsFeesPage> {
                     child: Text('Unpaid first'),
                   ),
                   DropdownMenuItem(
+                    value: _FeeStatusPriority.upcoming,
+                    child: Text('Upcoming first'),
+                  ),
+                  DropdownMenuItem(
                     value: _FeeStatusPriority.paid,
                     child: Text('Paid first'),
+                  ),
+                  DropdownMenuItem(
+                    value: _FeeStatusPriority.notBilled,
+                    child: Text('Not billed first'),
                   ),
                 ],
               ),
             ),
           ),
           const SizedBox(height: AppSpacing.md),
-          if (students.isEmpty)
+          if (report.billingNotTracked)
+            const _EmptyMessage('Billing not tracked for this month.')
+          else if (students.isEmpty)
             const _EmptyMessage('No active students with fees for this month.')
           else
             SingleChildScrollView(
@@ -295,7 +338,8 @@ class _StatisticsFeesPageState extends ConsumerState<StatisticsFeesPage> {
                   DataColumn(label: Text('Name')),
                   DataColumn(label: Text('Subjects')),
                   DataColumn(label: Text('Monthly fee')),
-                  DataColumn(label: Text('Amount due')),
+                  DataColumn(label: Text('This month due')),
+                  DataColumn(label: Text('Previous due')),
                   DataColumn(label: Text('Paid till')),
                   DataColumn(label: Text('Contact')),
                   DataColumn(label: Text('Reminder')),
@@ -321,12 +365,8 @@ class _StatisticsFeesPageState extends ConsumerState<StatisticsFeesPage> {
                             note: student.monthlyFeeNote,
                           ),
                         ),
-                        DataCell(
-                          _AmountDueCell(
-                            student: student,
-                            reportMonth: report.month,
-                          ),
-                        ),
+                        DataCell(_AmountDueCell(student: student)),
+                        DataCell(_PreviousDueCell(student: student)),
                         DataCell(
                           Text(
                             student.paidTill == null
@@ -343,7 +383,8 @@ class _StatisticsFeesPageState extends ConsumerState<StatisticsFeesPage> {
                                 ? 'Send fee reminder'
                                 : 'No contact number',
                             onPressed:
-                                student.status == 'unpaid' &&
+                                (student.status == 'unpaid' ||
+                                        student.previousDue > 0) &&
                                     student.contact?.trim().isNotEmpty == true
                                 ? () => _showReminderOptions(
                                     context,
@@ -370,8 +411,14 @@ class _StatisticsFeesPageState extends ConsumerState<StatisticsFeesPage> {
   ) {
     final result = [...students];
     result.sort((first, second) {
-      final firstPriority = first.status == _statusPriority.name ? 0 : 1;
-      final secondPriority = second.status == _statusPriority.name ? 0 : 1;
+      final selectedStatus = switch (_statusPriority) {
+        _FeeStatusPriority.unpaid => 'unpaid',
+        _FeeStatusPriority.upcoming => 'upcoming',
+        _FeeStatusPriority.paid => 'paid',
+        _FeeStatusPriority.notBilled => 'not_billed',
+      };
+      final firstPriority = first.status == selectedStatus ? 0 : 1;
+      final secondPriority = second.status == selectedStatus ? 0 : 1;
       final statusOrder = firstPriority.compareTo(secondPriority);
       return statusOrder != 0
           ? statusOrder
@@ -394,10 +441,11 @@ class _StatisticsFeesPageState extends ConsumerState<StatisticsFeesPage> {
       'monthly_fee',
       'monthly_fee_note',
       'this_month_due',
-      'arrears',
-      'older_months_due_breakdown',
+      'previous_due',
+      'previous_due_by_month_breakdown',
       'amount_due',
       'paid_till',
+      'due_date',
       'contact',
       'unpaid_cycles',
     ];
@@ -413,8 +461,8 @@ class _StatisticsFeesPageState extends ConsumerState<StatisticsFeesPage> {
           student.monthlyFee.toStringAsFixed(2),
           student.monthlyFeeNote ?? '',
           student.thisMonthDue.toStringAsFixed(2),
-          student.arrears.toStringAsFixed(2),
-          student.arrearsByMonth
+          student.previousDue.toStringAsFixed(2),
+          student.previousDueByMonth
               .map(
                 (due) =>
                     '${_monthName(due.month)} due: ${due.amount.toStringAsFixed(2)}',
@@ -422,6 +470,7 @@ class _StatisticsFeesPageState extends ConsumerState<StatisticsFeesPage> {
               .join('; '),
           student.amountDue.toStringAsFixed(2),
           student.paidTill?.toIso8601String().split('T').first ?? '',
+          student.dueDate?.toIso8601String().split('T').first ?? '',
           student.contact ?? '',
           student.overdueCycles.toString(),
         ],
@@ -430,21 +479,65 @@ class _StatisticsFeesPageState extends ConsumerState<StatisticsFeesPage> {
         '\uFEFF${rows.map((row) => row.map(_csvField).join(',')).join('\r\n')}';
 
     try {
-      await FileSaver.instance.saveFile(
-        name: 'fees_report_${report.month}',
-        bytes: Uint8List.fromList(utf8.encode(csv)),
-        fileExtension: 'csv',
-        mimeType: MimeType.csv,
-      );
+      final savedLocation = await ref
+          .read(statisticsFileExporterProvider)
+          .saveCsv(
+            name: 'fees_report_${report.month}',
+            bytes: Uint8List.fromList(utf8.encode(csv)),
+          );
       if (!context.mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('CSV report exported.')));
+      if (savedLocation == null || savedLocation.isEmpty) {
+        if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
+          _showMessage(context, 'CSV export was canceled.');
+          return;
+        }
+        throw Exception('The CSV file was not saved.');
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('CSV report downloaded.'),
+          action: SnackBarAction(
+            label: 'Show file',
+            onPressed: () => _showExportedFile(context, savedLocation),
+          ),
+        ),
+      );
     } on Exception catch (error) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text('Could not export CSV: $error')));
+    }
+  }
+
+  Future<void> _showExportedFile(
+    BuildContext context,
+    String savedLocation,
+  ) async {
+    try {
+      final result = await ref
+          .read(statisticsFileExporterProvider)
+          .showFile(savedLocation);
+      if (!context.mounted) return;
+      switch (result) {
+        case ExportedFileOpenResult.opened:
+          break;
+        case ExportedFileOpenResult.browserDownloads:
+          _showMessage(
+            context,
+            'Your browser manages downloads. Open the CSV from its Downloads list.',
+          );
+          break;
+        case ExportedFileOpenResult.unavailable:
+          _showMessage(
+            context,
+            'Could not open the file manager. The CSV is in Downloads.',
+          );
+          break;
+      }
+    } on Exception catch (error) {
+      if (!context.mounted) return;
+      _showMessage(context, 'Could not show the CSV file: $error');
     }
   }
 
@@ -488,11 +581,16 @@ class _StatisticsFeesPageState extends ConsumerState<StatisticsFeesPage> {
       _showMessage(context, 'The contact number is not valid for a reminder.');
       return;
     }
+    final currentMonthDue = student.status == 'unpaid'
+        ? '$monthLabel due: ${formatRupees(student.thisMonthDue)}. '
+        : '';
+    final previousDue = student.previousDue > 0
+        ? 'Previous due: ${formatRupees(student.previousDue)}. '
+        : '';
     final message =
         'Hello ${student.name}, your academy fees are pending. '
-        '$monthLabel due: ${_formatRupees(student.thisMonthDue)}. '
-        'Earlier months due: ${_formatRupees(student.arrears)}. '
-        'Total due: ${_formatRupees(student.amountDue)}. '
+        '$currentMonthDue$previousDue'
+        'Total due: ${formatRupees(student.amountDue)}. '
         'Please contact the academy if you have already paid.';
     final uri = channel == 'whatsapp'
         ? Uri.https('wa.me', '/$phone', {'text': message})
@@ -575,7 +673,7 @@ class _SummaryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) =>
-      _MetricCard(label: label, value: _formatRupees(amount), color: color);
+      _MetricCard(label: label, value: formatRupees(amount), color: color);
 }
 
 class _CountCard extends StatelessWidget {
@@ -704,8 +802,12 @@ class _StatusBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final paid = status == 'paid';
-    final color = paid ? AppColors.success : AppColors.error;
+    final (label, color) = switch (status) {
+      'paid' => ('Paid', AppColors.success),
+      'unpaid' => ('Unpaid', AppColors.error),
+      'upcoming' => ('Upcoming', AppColors.warning),
+      _ => ('Not billed', AppColors.deptOther),
+    };
     return Container(
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.sm,
@@ -715,12 +817,18 @@ class _StatusBadge extends StatelessWidget {
         color: color.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(20),
       ),
-      child: Text(
-        paid ? 'Paid' : 'Unpaid',
-        style: AppTypography.bodySmall.copyWith(
-          color: color,
-          fontWeight: FontWeight.w700,
-        ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: AppTypography.bodySmall.copyWith(
+              color: color,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -737,7 +845,7 @@ class _MoneyWithNote extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.start,
     mainAxisSize: MainAxisSize.min,
     children: [
-      Text(_formatRupees(amount)),
+      Text(formatRupees(amount)),
       if (note != null)
         Text(
           note!,
@@ -748,10 +856,9 @@ class _MoneyWithNote extends StatelessWidget {
 }
 
 class _AmountDueCell extends StatelessWidget {
-  const _AmountDueCell({required this.student, required this.reportMonth});
+  const _AmountDueCell({required this.student});
 
   final FeeStudentReportItem student;
-  final String reportMonth;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -759,49 +866,72 @@ class _AmountDueCell extends StatelessWidget {
     mainAxisSize: MainAxisSize.min,
     children: [
       Text(
-        _formatRupees(student.amountDue),
+        formatRupees(student.thisMonthDue),
         style: AppTypography.bodyMedium.copyWith(
-          color: student.amountDue > 0 ? AppColors.error : AppColors.success,
+          color: student.status == 'unpaid'
+              ? AppColors.error
+              : student.status == 'upcoming'
+              ? AppColors.warning
+              : AppColors.textPrimary,
           fontWeight: FontWeight.w700,
         ),
       ),
+      if (student.dueDate != null)
+        Text(
+          'Due ${MaterialLocalizations.of(context).formatMediumDate(student.dueDate!)}',
+          style: AppTypography.caption.copyWith(color: AppColors.textSecondary),
+        ),
+    ],
+  );
+}
+
+class _PreviousDueCell extends StatelessWidget {
+  const _PreviousDueCell({required this.student});
+
+  final FeeStudentReportItem student;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    mainAxisSize: MainAxisSize.min,
+    children: [
       Text(
-        'This month due: ${_formatRupees(student.thisMonthDue)}',
-        style: AppTypography.caption.copyWith(color: AppColors.textSecondary),
+        formatRupees(student.previousDue),
+        style: AppTypography.bodyMedium.copyWith(
+          color: student.previousDue > 0
+              ? AppColors.error
+              : AppColors.textPrimary,
+          fontWeight: FontWeight.w700,
+        ),
       ),
-      if (student.arrearsByMonth.isNotEmpty)
+      if (student.previousDueByMonth.isNotEmpty)
         TextButton(
-          onPressed: () => _showDueBreakdown(context),
+          onPressed: () => _showPreviousDueBreakdown(context),
           style: TextButton.styleFrom(
             padding: EdgeInsets.zero,
             minimumSize: Size.zero,
             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           ),
-          child: Text('Older due: ${_formatRupees(student.arrears)}'),
+          child: const Text('View breakdown'),
         ),
     ],
   );
 
-  void _showDueBreakdown(BuildContext context) {
+  void _showPreviousDueBreakdown(BuildContext context) {
     showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Unpaid fees by month'),
+        title: const Text('Previous due by month'),
         content: SizedBox(
           width: 360,
           child: ListView(
             shrinkWrap: true,
             children: [
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text('${_monthName(reportMonth)} due'),
-                trailing: Text(_formatRupees(student.thisMonthDue)),
-              ),
-              for (final monthDue in student.arrearsByMonth)
+              for (final monthDue in student.previousDueByMonth)
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   title: Text('${_monthName(monthDue.month)} due'),
-                  trailing: Text(_formatRupees(monthDue.amount)),
+                  trailing: Text(formatRupees(monthDue.amount)),
                 ),
             ],
           ),
@@ -842,24 +972,6 @@ String _monthYearLabel(DateTime month) {
     'December',
   ];
   return '${names[month.month - 1]} ${month.year}';
-}
-
-String _formatRupees(double amount) {
-  final isWholeAmount = amount == amount.truncateToDouble();
-  final fixed = amount.toStringAsFixed(isWholeAmount ? 0 : 2);
-  final parts = fixed.split('.');
-  final digits = parts.first;
-  if (digits.length <= 3) return '₹$fixed';
-  final lastThree = digits.substring(digits.length - 3);
-  final remaining = digits.substring(0, digits.length - 3);
-  final groups = <String>[];
-  var end = remaining.length;
-  while (end > 0) {
-    final start = (end - 2).clamp(0, end);
-    groups.insert(0, remaining.substring(start, end));
-    end = start;
-  }
-  return '₹${groups.join(',')},$lastThree${parts.length == 2 ? '.${parts[1]}' : ''}';
 }
 
 String _modeLabel(String mode) => switch (mode) {

@@ -2,6 +2,19 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:swaransh_academy/features/statistics/domain/statistics_report.dart';
 
 void main() {
+  test('parses fees overview previous due total', () {
+    final overview = FeesOverview.fromJson({
+      'month': '2027-01',
+      'unpaid_students_count': 0,
+      'previous_due_amount': 1200,
+      'billing_start_date': '2026-12-01',
+      'billing_not_tracked': false,
+    });
+
+    expect(overview.unpaidStudentsCount, 0);
+    expect(overview.previousDueAmount, 1200);
+  });
+
   test('parses course report items and counts', () {
     final report = CoursesReport.fromJson({
       'month': '2026-12',
@@ -80,10 +93,14 @@ void main() {
   test('parses fee report totals and stable student IDs', () {
     final report = FeesReport.fromJson({
       'month': '2026-12',
+      'billing_start_date': '2026-01-01',
+      'billing_not_tracked': false,
       'amount_collected': 3000,
       'amount_pending': 8000,
       'paid_students_count': 2,
       'unpaid_students_count': 1,
+      'upcoming_students_count': 3,
+      'not_billed_students_count': 4,
       'year_to_date_revenue': 17000,
       'payment_modes': [
         {'mode': 'cash', 'amount': 2000},
@@ -109,11 +126,12 @@ void main() {
           'monthly_fee_note': 'Monthly equivalent from quarterly plan',
           'amount_due': 8000,
           'this_month_due': 1000,
-          'arrears': 7000,
-          'arrears_by_month': [
+          'previous_due': 7000,
+          'previous_due_by_month': [
             {'month': '2026-11', 'amount': 1000},
           ],
           'paid_till': null,
+          'due_date': '2026-12-15',
           'status': 'unpaid',
           'overdue_cycles': 2,
         },
@@ -122,11 +140,13 @@ void main() {
     });
 
     expect(report.amountPending, 8000);
+    expect(report.billingStartDate, DateTime(2026, 1, 1));
+    expect(report.upcomingStudentsCount, 3);
     expect(report.yearToDateRevenue, 17000);
     expect(report.overdueStudents.single.studentId, 41);
     expect(report.overdueStudents.single.scholarNo, isNull);
     expect(
-      report.overdueStudents.single.arrearsByMonth.single.month,
+      report.overdueStudents.single.previousDueByMonth.single.month,
       '2026-11',
     );
     expect(report.recentPayments.single.studentId, 41);

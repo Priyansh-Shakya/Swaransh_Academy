@@ -58,6 +58,45 @@ async def get_fees_overview(
 
 
 @router.get(
+    '/admin/reports/fees/billing-start',
+    response_model=model.BillingStartDate,
+)
+async def get_billing_start_date(
+    _admin=Depends(require_admin),
+    db=Depends(get_db),
+) -> model.BillingStartDate:
+    return await service.get_billing_start_date(db)
+
+
+@router.post(
+    '/admin/reports/fees/billing-start/preview',
+    response_model=model.BillingStartDatePreview,
+)
+async def preview_billing_start_date(
+    body: model.BillingStartDatePreviewRequest,
+    _admin=Depends(require_admin),
+    db=Depends(get_db),
+) -> model.BillingStartDatePreview:
+    return await service.preview_billing_start_date(
+        body.month,
+        body.billing_start_date,
+        db,
+    )
+
+
+@router.put(
+    '/admin/reports/fees/billing-start',
+    response_model=model.BillingStartDate,
+)
+async def update_billing_start_date(
+    body: model.BillingStartDate,
+    _admin=Depends(require_admin),
+    db=Depends(get_db),
+) -> model.BillingStartDate:
+    return await service.update_billing_start_date(body.billing_start_date, db)
+
+
+@router.get(
     '/admin/reports/fees',
     response_model=model.FeesReport,
 )
