@@ -83,12 +83,6 @@ class StudentFull(StudentBasic):
         None,
         description='Denormalized summary, advanced on each recorded (active) payment.',
     )
-    # Kept in the response while older installed clients still consume these columns.
-    subject: str | None = None
-    batch: enums.Batch | None = None
-    start_time: time | None = None
-    end_time: time | None = None
-    fees: float | None = None
 
 class StudentFullRead(StudentFull):
     id: int

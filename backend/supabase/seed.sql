@@ -62,13 +62,9 @@ BEGIN
         admission_type,
         learning_mode,
         department,
-        batch,
         education_qualification,
         admission_status,
         status,
-        start_time,
-        end_time,
-        subject,
         dob,
         father_name,
         gender,
@@ -77,7 +73,6 @@ BEGIN
         date_of_joining,
         contact,
         email,
-        fees,
         fee_type,
         fee_paid_till
     )
@@ -86,13 +81,9 @@ BEGIN
         'regular',
         'offline',
         'music',
-        'morning',
         'high_school',
         'approved',
         'active',
-        '09:00',
-        '10:00',
-        'QA Billing Cutoff 2027',
         '2005-04-04',
         'QA Parent',
         'female',
@@ -101,7 +92,6 @@ BEGIN
         '2026-12-15',
         '9000000000',
         'qa.billing.cutoff.2027@example.invalid',
-        1200,
         'monthly',
         NULL
     )

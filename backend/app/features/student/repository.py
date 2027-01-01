@@ -2,15 +2,15 @@
 
 create_student_query = """
 INSERT INTO students (
-    user_id, name, admission_type, learning_mode, department, batch,
-    education_qualification, admission_status, status, start_time, end_time,
-    subject, courses, dob, father_name, gender, address, religion, caste,
-    date_of_joining, contact, email, fees, fee_type, image_url
+    user_id, name, admission_type, learning_mode, department,
+    education_qualification, admission_status, status, courses, dob,
+    father_name, gender, address, religion, caste, date_of_joining,
+    contact, email, fee_type, image_url
 )
 VALUES (
     $1, $2, $3, $4, $5, $6, $7, $8, $9, $10,
     $11, $12, $13, $14, $15, $16, $17, $18,
-    $19, $20, $21, $22, $23, $24, $25
+    $19, $20
 )
 RETURNING *;
 """
@@ -25,28 +25,23 @@ UPDATE students SET
     admission_type = COALESCE($3, admission_type),
     learning_mode = COALESCE($4, learning_mode),
     department = COALESCE($5, department),
-    batch = COALESCE($6, batch),
-    education_qualification = COALESCE($7, education_qualification),
-    admission_status = COALESCE($8, admission_status),
-    status = COALESCE($9, status),
-    start_time = COALESCE($10, start_time),
-    end_time = COALESCE($11, end_time),
-    subject = COALESCE($12, subject),
-    courses = COALESCE($13, courses),
-    dob = COALESCE($14, dob),
-    father_name = COALESCE($15, father_name),
-    gender = COALESCE($16, gender),
-    address = COALESCE($17, address),
-    religion = COALESCE($18, religion),
-    caste = COALESCE($19, caste),
-    contact = COALESCE($20, contact),
-    email = COALESCE($21, email),
-    fees = COALESCE($22, fees),
-    fee_type = COALESCE($23, fee_type),
-    fee_paid_till = COALESCE($24, fee_paid_till),
-    image_url = COALESCE($25, image_url),
+    education_qualification = COALESCE($6, education_qualification),
+    admission_status = COALESCE($7, admission_status),
+    status = COALESCE($8, status),
+    courses = COALESCE($9, courses),
+    dob = COALESCE($10, dob),
+    father_name = COALESCE($11, father_name),
+    gender = COALESCE($12, gender),
+    address = COALESCE($13, address),
+    religion = COALESCE($14, religion),
+    caste = COALESCE($15, caste),
+    contact = COALESCE($16, contact),
+    email = COALESCE($17, email),
+    fee_type = COALESCE($18, fee_type),
+    fee_paid_till = COALESCE($19, fee_paid_till),
+    image_url = COALESCE($20, image_url),
     updated_at = now()
-WHERE id = $26
+WHERE id = $21
 RETURNING *;
 """
 

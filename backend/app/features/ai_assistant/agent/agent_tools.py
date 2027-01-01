@@ -174,12 +174,7 @@ def get_tables_schema(tables: list[str]):
             fee_paid_till:date,
             image_url:text,
             created_at:timestamptz,
-            updated_at:timestamptz,
-            batch:batch (deprecated compatibility field),
-            start_time:time (deprecated compatibility field),
-            end_time:time (deprecated compatibility field),
-            subject:text (deprecated compatibility field),
-            fees:double precision (deprecated aggregate compatibility field)
+            updated_at:timestamptz
         )""",
 
         "subjects":

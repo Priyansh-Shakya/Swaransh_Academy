@@ -25,14 +25,11 @@ class _Database:
         self.inserted_enrollments = []
         self.subject_names = {1: "Piano", 2: "Violin"}
         self.student_insert_values = None
+        self.student_update_query = None
+        self.student_update_values = None
         self.student = {
             "id": 9,
             "name": "Student",
-            "subject": "Piano",
-            "batch": "morning",
-            "start_time": time(9),
-            "end_time": time(10),
-            "fees": 1000,
             "fee_type": "monthly",
         }
 
@@ -70,6 +67,8 @@ class _Database:
         if query.lstrip().startswith("SELECT * FROM students"):
             return dict(self.student)
         if query.lstrip().startswith("UPDATE students SET"):
+            self.student_update_query = query
+            self.student_update_values = args
             return dict(self.student)
         raise AssertionError(f"Unexpected fetchrow query: {query}")
 
@@ -95,6 +94,7 @@ class StudentServiceTests(unittest.IsolatedAsyncioTestCase):
         result = await service.create_student(
             {
                 "name": "Student",
+                "fee_type": "monthly",
                 "subjects": [
                     {
                         "subject_id": 1,
@@ -123,25 +123,14 @@ class StudentServiceTests(unittest.IsolatedAsyncioTestCase):
             [item["fee"] for item in db.inserted_enrollments],
             [Decimal("1000"), Decimal("500")],
         )
-        self.assertEqual(db.student_insert_values[22], 1500.0)
+        self.assertEqual(len(db.student_insert_values), 20)
+        self.assertEqual(db.student_insert_values[18], "monthly")
 
-    async def test_create_accepts_legacy_single_subject_payload(self):
+    async def test_create_requires_normalized_subject_enrollments(self):
         db = _Database()
-        result = await service.create_student(
-            {
-                "name": "Student",
-                "subject": "Piano",
-                "batch": "morning",
-                "start_time": time(9),
-                "end_time": time(10),
-                "fees": 1000,
-                "fee_type": "monthly",
-            },
-            db,
-        )
-
-        self.assertEqual(len(result.subjects), 1)
-        self.assertEqual(result.subjects[0].subject_name, "Piano")
+        with self.assertRaises(HTTPException) as error:
+            await service.create_student({"name": "Student"}, db)
+        self.assertEqual(error.exception.status_code, 422)
 
     async def test_update_replaces_enrollments_in_one_transaction(self):
         db = _Database()
@@ -173,6 +162,9 @@ class StudentServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(db.transaction_depth, 0)
         self.assertEqual(len(db.inserted_enrollments), 1)
         self.assertEqual(result.subjects[0].subject_name, "Violin")
+        self.assertEqual(len(db.student_update_values), 21)
+        for legacy_column in ("batch =", "start_time =", "end_time =", "subject =", "fees ="):
+            self.assertNotIn(legacy_column, db.student_update_query)
 
     async def test_duplicate_subjects_are_rejected(self):
         db = _Database()

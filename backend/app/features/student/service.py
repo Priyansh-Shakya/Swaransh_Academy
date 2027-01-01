@@ -20,41 +20,6 @@ async def validate_subjects(subjects: list[dict], db) -> dict[int, str]:
     return names
 
 
-async def _legacy_subject_enrollment(data: dict, db) -> list[dict]:
-    required = ("subject", "batch", "start_time", "end_time", "fees")
-    if any(data.get(field) is None for field in required):
-        raise HTTPException(
-            422,
-            "At least one subject enrollment is required with its schedule and fee.",
-        )
-    row = await db.fetchrow(
-        "SELECT id FROM subjects WHERE name = btrim($1)",
-        data["subject"],
-    )
-    if not row:
-        raise HTTPException(422, f"Unknown subject: {data['subject']}")
-    batch = data["batch"]
-    return [{
-        "subject_id": row["id"],
-        "batch": batch.value if isinstance(batch, enums.Batch) else batch,
-        "start_time": data["start_time"],
-        "end_time": data["end_time"],
-        "fee": data["fees"],
-    }]
-
-
-def _legacy_enrollment_fields(subjects: list[dict]) -> tuple:
-    first = subjects[0]
-    total_fee = sum((Decimal(str(item["fee"])) for item in subjects), Decimal(0))
-    return (
-        first["batch"],
-        first["start_time"],
-        first["end_time"],
-        first.get("subject_name"),
-        float(total_fee),
-    )
-
-
 async def _replace_subjects(student_id: int, subjects: list[dict], db) -> None:
     await db.execute("DELETE FROM student_subjects WHERE student_id = $1", student_id)
     for enrollment in subjects:
@@ -116,26 +81,24 @@ async def create_student(student_data: dict, db) -> model.StudentFullRead:
         for enrollment in data.get("subjects", [])
     ]
     if not subjects:
-        subjects = await _legacy_subject_enrollment(data, db)
+        raise HTTPException(
+            422,
+            "At least one subject enrollment is required with its schedule and fee.",
+        )
     names = await validate_subjects(subjects, db)
     subjects = [
         {**enrollment, "subject_name": names[enrollment["subject_id"]]}
         for enrollment in subjects
     ]
-    batch, start_time, end_time, legacy_subject, total_fee = _legacy_enrollment_fields(subjects)
     values = [
         data.get("user_id"),
         data.get("name"),
         data.get("admission_type"),
         data.get("learning_mode"),
         data.get("department"),
-        batch,
         data.get("education_qualification"),
         data.get("admission_status", "approved"),
         data.get("status") or "active",
-        start_time,
-        end_time,
-        legacy_subject,
         data.get("courses"),
         data.get("dob"),
         data.get("father_name"),
@@ -146,7 +109,6 @@ async def create_student(student_data: dict, db) -> model.StudentFullRead:
         data.get("date_of_joining") or date.today(),
         data.get("contact"),
         data.get("email"),
-        total_fee,
         data.get("fee_type"),
         data.get("image_url"),
     ]
@@ -195,18 +157,6 @@ async def update_student(
         if not existing:
             raise HTTPException(404, "Student not found")
 
-        if subjects is None and any(
-            field in data for field in ("subject", "batch", "start_time", "end_time", "fees")
-        ):
-            legacy_data = {
-                "subject": data.get("subject", existing["subject"]),
-                "batch": data.get("batch", existing["batch"]),
-                "start_time": data.get("start_time", existing["start_time"]),
-                "end_time": data.get("end_time", existing["end_time"]),
-                "fees": data.get("fees", existing["fees"]),
-            }
-            subjects = await _legacy_subject_enrollment(legacy_data, db)
-
         if subjects is not None:
             if not subjects:
                 raise HTTPException(422, "A student must have at least one subject.")
@@ -224,14 +174,6 @@ async def update_student(
                 {**enrollment, "subject_name": names[enrollment["subject_id"]]}
                 for enrollment in subjects
             ]
-            batch, start_time, end_time, legacy_subject, total_fee = _legacy_enrollment_fields(subjects)
-            data.update(
-                batch=batch,
-                start_time=start_time,
-                end_time=end_time,
-                subject=legacy_subject,
-                fees=total_fee,
-            )
 
         values = [
             data.get("user_id"),
@@ -239,13 +181,9 @@ async def update_student(
             data.get("admission_type"),
             data.get("learning_mode"),
             data.get("department"),
-            data.get("batch"),
             data.get("education_qualification"),
             data.get("admission_status"),
             data.get("status"),
-            data.get("start_time"),
-            data.get("end_time"),
-            data.get("subject"),
             data.get("courses"),
             data.get("dob"),
             data.get("father_name"),
@@ -255,7 +193,6 @@ async def update_student(
             data.get("caste"),
             data.get("contact"),
             data.get("email"),
-            data.get("fees"),
             data.get("fee_type"),
             data.get("fee_paid_till"),
             data.get("image_url"),
