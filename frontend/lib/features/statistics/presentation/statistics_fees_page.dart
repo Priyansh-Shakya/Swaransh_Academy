@@ -181,7 +181,10 @@ class _StatisticsFeesPageState extends ConsumerState<StatisticsFeesPage> {
                 ],
               ),
       ),
-      const SizedBox(height: AppSpacing.md),
+      const SizedBox(
+        key: ValueKey('fee-table-filter-spacing'),
+        height: AppSpacing.md,
+      ),
       _ReportSectionCard(
         title: 'Payments by mode',
         subtitle: 'Collected during $monthLabel.',
@@ -269,17 +272,23 @@ class _StatisticsFeesPageState extends ConsumerState<StatisticsFeesPage> {
               ),
             ),
           ),
+          const SizedBox(height: AppSpacing.md),
           if (students.isEmpty)
             const _EmptyMessage('No active students with fees for this month.')
           else
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: DataTable(
-                headingRowColor: const WidgetStatePropertyAll(AppColors.gold),
-                headingTextStyle: AppTypography.bodySmall.copyWith(
-                  color: AppColors.textOnGold,
-                  fontWeight: FontWeight.w700,
+                headingRowColor: const WidgetStatePropertyAll(
+                  AppColors.goldLight,
                 ),
+                headingTextStyle: AppTypography.bodyMedium.copyWith(
+                  color: AppColors.textOnGold,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w500,
+                ),
+                dataRowMinHeight: 80,
+                dataRowMaxHeight: 120,
                 columns: const [
                   DataColumn(label: Text('Status')),
                   DataColumn(label: Text('Scholar no.')),

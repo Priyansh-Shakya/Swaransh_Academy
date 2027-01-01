@@ -83,7 +83,7 @@ List<NavDestination> destinationsForRole(UserRole role) {
       .toList();
 
   if (role == UserRole.admin) {
-    return destinations
+    final adminDestinations = destinations
         .map(
           (destination) => destination.path == '/home'
               ? NavDestination(
@@ -96,6 +96,19 @@ List<NavDestination> destinationsForRole(UserRole role) {
               : destination,
         )
         .toList();
+    const adminOrder = [
+      '/home',
+      '/admission',
+      '/students',
+      '/statistics',
+      '/settings',
+    ];
+    adminDestinations.sort(
+      (first, second) => adminOrder
+          .indexOf(first.path)
+          .compareTo(adminOrder.indexOf(second.path)),
+    );
+    return adminDestinations;
   }
 
   return destinations;

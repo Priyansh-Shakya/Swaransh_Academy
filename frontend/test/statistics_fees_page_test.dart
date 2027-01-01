@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:swaransh_academy/Core/theme/app_colors.dart';
+import 'package:swaransh_academy/Core/theme/app_spacing.dart';
 import 'package:swaransh_academy/features/statistics/data/statistics_api_service.dart';
 import 'package:swaransh_academy/features/statistics/domain/statistics_report.dart';
 import 'package:swaransh_academy/features/statistics/presentation/statistics_fees_page.dart';
@@ -34,8 +35,20 @@ void main() {
     );
 
     final table = tester.widget<DataTable>(find.byType(DataTable));
-    expect(table.headingRowColor?.resolve({}), AppColors.gold);
+    expect(table.headingRowColor?.resolve({}), AppColors.goldLight);
     expect(table.headingTextStyle?.color, AppColors.textOnGold);
+    expect(table.headingTextStyle?.fontSize, 15);
+    expect(table.headingTextStyle?.fontWeight, FontWeight.w500);
+    expect(table.dataRowMinHeight, 80);
+    expect(table.dataRowMaxHeight, 120);
+    expect(
+      tester
+          .widget<SizedBox>(
+            find.byKey(const ValueKey('fee-table-filter-spacing')),
+          )
+          .height,
+      AppSpacing.md,
+    );
     expect(table.columns.first.label, isA<Text>());
     expect((table.columns.first.label as Text).data, 'Status');
     expect(table.rows.first.key, const ValueKey<int>(101));

@@ -10,6 +10,7 @@ import 'package:swaransh_academy/features/payments/presentation/payment_hostory.
 import 'package:swaransh_academy/features/students/data/students_notifier.dart';
 import 'package:swaransh_academy/features/students/domain/student.dart';
 import 'package:swaransh_academy/features/students/widgets/student_avatar.dart';
+import 'package:swaransh_academy/features/subjects/data/subjects_api_service.dart';
 import 'package:swaransh_academy/features/subjects/domain/subject.dart';
 import 'package:swaransh_academy/features/subjects/widgets/subject_enrollments_field.dart';
 
@@ -271,7 +272,10 @@ class _StudentDetailPageState extends ConsumerState<StudentDetailPage> {
                 IconButton(
                   icon: const Icon(Icons.edit_outlined),
                   tooltip: 'Edit',
-                  onPressed: () => setState(() => _editing = true),
+                  onPressed: () {
+                    ref.invalidate(subjectsProvider);
+                    setState(() => _editing = true);
+                  },
                 ),
                 IconButton(
                   icon: const Icon(Icons.delete_outline),

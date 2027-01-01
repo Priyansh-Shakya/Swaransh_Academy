@@ -50,6 +50,13 @@ void main() {
     expect(paths, contains('/home'));
     expect(paths, contains('/statistics'));
     expect(paths.indexOf('/statistics'), lessThan(paths.indexOf('/settings')));
+    expect(paths, [
+      '/home',
+      '/admission',
+      '/students',
+      '/statistics',
+      '/settings',
+    ]);
     expect(paths.where((path) => path == '/home'), hasLength(1));
     expect(
       branchIndexForDestination(destinations.first),

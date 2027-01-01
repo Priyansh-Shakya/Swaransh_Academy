@@ -5,6 +5,7 @@ import 'package:swaransh_academy/Core/dio_client/dio_client_provider.dart';
 import 'package:swaransh_academy/Core/widgets/image_picker_field.dart';
 import 'package:swaransh_academy/features/students/data/students_notifier.dart';
 import 'package:swaransh_academy/features/students/domain/student.dart';
+import 'package:swaransh_academy/features/subjects/data/subjects_api_service.dart';
 import 'package:swaransh_academy/features/subjects/domain/subject.dart';
 import 'package:swaransh_academy/features/subjects/widgets/subject_enrollments_field.dart';
 
@@ -37,6 +38,7 @@ class StudentCreatePage extends ConsumerStatefulWidget {
 class _StudentCreatePageState extends ConsumerState<StudentCreatePage> {
   final _formKey = GlobalKey<FormState>();
   bool _saving = false;
+  bool _subjectsRefreshed = false;
 
   final _controllers = <String, TextEditingController>{
     'name': TextEditingController(),
@@ -59,7 +61,7 @@ class _StudentCreatePageState extends ConsumerState<StudentCreatePage> {
     'learningMode': 'offline',
     'feeType': 'monthly',
   };
-  List<SubjectEnrollment> _subjects = const [];
+  List<SubjectEnrollment> _subjects = const [SubjectEnrollment()];
 
   //* Image field — created once, here, not in build().
   late final ImagePickerController _photoController;
@@ -68,6 +70,14 @@ class _StudentCreatePageState extends ConsumerState<StudentCreatePage> {
   void initState() {
     super.initState();
     _photoController = ImagePickerController(); // no existing photo on create
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_subjectsRefreshed) return;
+    _subjectsRefreshed = true;
+    ref.invalidate(subjectsProvider);
   }
 
   @override

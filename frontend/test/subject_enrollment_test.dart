@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:swaransh_academy/features/students/domain/student.dart';
 import 'package:swaransh_academy/features/admission/domain/admission_form_state.dart';
+import 'package:swaransh_academy/features/admission/domain/admission_form_record.dart';
 import 'package:swaransh_academy/features/subjects/domain/subject.dart';
 
 void main() {
@@ -38,6 +39,44 @@ void main() {
     expect(first.isComplete, isFalse);
     expect(totalSubjectFees([first.copyWith(fee: 0), second]), 1250);
   });
+
+  test(
+    'parses API decimal-string subject fees for student and admission lists',
+    () {
+      final subjectData = {
+        'subject_id': 7,
+        'subject_name': 'Violin',
+        'batch': 'evening',
+        'start_time': '16:00:00',
+        'end_time': '17:00:00',
+        'fee': '2500.00',
+      };
+
+      final student = Student.fromJson({
+        'id': 1,
+        'name': 'Student',
+        'admission_type': 'regular',
+        'learning_mode': 'offline',
+        'department': 'music',
+        'subjects': [subjectData],
+      });
+      final admission = AdmissionFormRecord.fromJson({
+        'id': 2,
+        'name': 'Applicant',
+        'department': 'music',
+        'subjects': [subjectData],
+        'contact': '9876543210',
+        'email': 'applicant@example.test',
+        'status': 'pending',
+        'admission_type': 'regular',
+        'learning_mode': 'offline',
+        'image_url': '',
+      });
+
+      expect(student.subjects.single.fee, 2500);
+      expect(admission.subjects.single.fee, 2500);
+    },
+  );
 
   test('rejects end times that are not later than the start time', () {
     const invalid = SubjectEnrollment(

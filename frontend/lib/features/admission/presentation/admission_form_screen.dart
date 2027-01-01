@@ -47,6 +47,7 @@ class _AdmissionFormScreenState extends ConsumerState<AdmissionFormScreen> {
   late final Map<String, TextEditingController> _controllers;
   late Map<String, String?> _dropdowns;
   bool _initialized = false;
+  bool _subjectsRefreshed = false;
 
   // Separate controllers for fields outside StudentFieldsForm
   late final TextEditingController _religionCtrl;
@@ -84,7 +85,7 @@ class _AdmissionFormScreenState extends ConsumerState<AdmissionFormScreen> {
       'department': 'music',
       'admission_type': 'regular',
       'learning_mode': 'offline',
-      'fee_type': 'monthly',
+      'feeType': null,
     };
 
     _photoController = ImagePickerController(
@@ -92,6 +93,14 @@ class _AdmissionFormScreenState extends ConsumerState<AdmissionFormScreen> {
           ? null
           : ref.read(admissionFormProvider).imageUrl,
     );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_subjectsRefreshed) return;
+    _subjectsRefreshed = true;
+    ref.invalidate(subjectsProvider);
   }
 
   @override
@@ -125,7 +134,7 @@ class _AdmissionFormScreenState extends ConsumerState<AdmissionFormScreen> {
         ? 'offline'
         : s.learningMode;
 
-    _dropdowns['feeType'] = s.feeType ?? 'monthly';
+    _dropdowns['feeType'] = s.feeType;
     _dropdowns['department'] = (s.prefillDepartment?.isNotEmpty == true)
         ? s.prefillDepartment
         : s.department;
@@ -404,6 +413,7 @@ class _AdmissionFormScreenState extends ConsumerState<AdmissionFormScreen> {
                 value: _subjects,
                 onChanged: (subjects) => setState(() => _subjects = subjects),
               ),
+              const SizedBox(height: AppSpacing.lg),
               DropdownButtonFormField<String>(
                 initialValue: _dropdowns['feeType'],
                 decoration: const InputDecoration(labelText: 'Fee Type *'),

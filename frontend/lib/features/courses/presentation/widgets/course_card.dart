@@ -59,11 +59,12 @@ class CourseCard extends StatelessWidget {
                     runSpacing: AppSpacing.xs,
                     children: [
                       _Tag(
-                        label: course.mapsToDepartment.replaceAll('_', ' '),
-                        color: deptColor,
+                        label: _capitalizeLabel(
+                          course.mapsToDepartment.replaceAll('_', ' '),
+                        ),
                       ),
-                      _Tag(label: course.tag, color: AppColors.gold),
-                      _Tag(label: course.mode, color: AppColors.navy),
+                      _Tag(label: _capitalizeLabel(course.tag)),
+                      _Tag(label: _capitalizeLabel(course.mode)),
                     ],
                   ),
                   const SizedBox(height: AppSpacing.sm),
@@ -98,6 +99,12 @@ class CourseCard extends StatelessWidget {
     );
   }
 }
+
+String _capitalizeLabel(String value) => value
+    .split(RegExp(r'\s+'))
+    .where((word) => word.isNotEmpty)
+    .map((word) => '${word[0].toUpperCase()}${word.substring(1).toLowerCase()}')
+    .join(' ');
 
 class _CourseImage extends ConsumerWidget {
   const _CourseImage({
@@ -145,7 +152,9 @@ class _CourseImage extends ConsumerWidget {
       ),
       child: Center(
         child: Icon(
-          course.tag == 'Vocal' ? Icons.mic_none : Icons.music_note,
+          course.tag.toLowerCase() == 'vocal'
+              ? Icons.mic_none
+              : Icons.music_note,
           size: 48,
           color: Colors.white.withOpacity(0.85),
         ),
@@ -155,10 +164,9 @@ class _CourseImage extends ConsumerWidget {
 }
 
 class _Tag extends StatelessWidget {
-  const _Tag({required this.label, required this.color});
+  const _Tag({required this.label});
 
   final String label;
-  final Color color;
 
   @override
   Widget build(BuildContext context) {
@@ -168,13 +176,18 @@ class _Tag extends StatelessWidget {
         vertical: 4,
       ),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.12),
+        gradient: LinearGradient(
+          colors: [AppColors.ivory, AppColors.success.withValues(alpha: 0.18)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        border: Border.all(color: AppColors.success.withValues(alpha: 0.3)),
         borderRadius: BorderRadius.circular(AppRadius.pill),
       ),
       child: Text(
         label,
         style: AppTypography.caption.copyWith(
-          color: color,
+          color: AppColors.success,
           fontWeight: FontWeight.w700,
         ),
       ),

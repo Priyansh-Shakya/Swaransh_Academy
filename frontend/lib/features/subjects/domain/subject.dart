@@ -58,7 +58,7 @@ class SubjectEnrollment {
         batch: json['batch']?.toString() ?? '',
         startTime: json['start_time']?.toString() ?? '',
         endTime: json['end_time']?.toString() ?? '',
-        fee: (json['fee'] as num?)?.toDouble(),
+        fee: _parseFee(json['fee']),
       );
 
   Map<String, dynamic> toJson() => {
@@ -85,6 +85,13 @@ class SubjectEnrollment {
       fee != null &&
       fee! >= 0;
 }
+
+double? _parseFee(Object? value) => switch (value) {
+  null => null,
+  num fee => fee.toDouble(),
+  String fee => double.parse(fee),
+  _ => throw FormatException('Expected a numeric subject fee, got $value'),
+};
 
 int? _timeOfDayMicros(String value) {
   final match = RegExp(
