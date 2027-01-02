@@ -39,9 +39,10 @@ UPDATE students SET
     email = COALESCE($17, email),
     fee_type = COALESCE($18, fee_type),
     fee_paid_till = COALESCE($19, fee_paid_till),
-    image_url = COALESCE($20, image_url),
+    date_of_joining = COALESCE($20, date_of_joining),
+    image_url = COALESCE($21, image_url),
     updated_at = now()
-WHERE id = $21
+WHERE id = $22
 RETURNING *;
 """
 

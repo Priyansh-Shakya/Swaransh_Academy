@@ -195,6 +195,7 @@ async def update_student(
             data.get("email"),
             data.get("fee_type"),
             data.get("fee_paid_till"),
+            data.get("date_of_joining"),
             data.get("image_url"),
             student_id,
         ]

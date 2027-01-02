@@ -1,5 +1,5 @@
 import unittest
-from datetime import time
+from datetime import date, time
 from decimal import Decimal
 
 from fastapi import HTTPException
@@ -146,6 +146,8 @@ class StudentServiceTests(unittest.IsolatedAsyncioTestCase):
         result = await service.update_student(
             9,
             StudentUpdate(
+                dob=date(1990, 5, 6),
+                date_of_joining=date(2026, 12, 31),
                 subjects=[
                     {
                         "subject_id": 2,
@@ -162,7 +164,9 @@ class StudentServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(db.transaction_depth, 0)
         self.assertEqual(len(db.inserted_enrollments), 1)
         self.assertEqual(result.subjects[0].subject_name, "Violin")
-        self.assertEqual(len(db.student_update_values), 21)
+        self.assertEqual(len(db.student_update_values), 22)
+        self.assertEqual(db.student_update_values[9], date(1990, 5, 6))
+        self.assertEqual(db.student_update_values[19], date(2026, 12, 31))
         for legacy_column in ("batch =", "start_time =", "end_time =", "subject =", "fees ="):
             self.assertNotIn(legacy_column, db.student_update_query)
 
